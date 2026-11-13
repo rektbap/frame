@@ -43,6 +43,6 @@ yarn-error.log*
 next-env.d.ts
 
 # local tooling / personal files — not part of the project
-.claude/settings.local.json
+.claude/
 /Baptiste_Iafrate_-_Head_of_Product.pdf
 /Baptiste_Iafrate_-_Senior_Product_Manager.pdf

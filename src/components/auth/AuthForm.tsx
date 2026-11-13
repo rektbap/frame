@@ -70,6 +70,15 @@ export function AuthForm({ mode, action }: Props) {
           />
         </label>
 
+        {mode === "login" && (
+          <Link
+            href="/forgot-password"
+            className="-mt-2 self-end text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+          >
+            Forgot password?
+          </Link>
+        )}
+
         {state.error && (
           <p className="text-sm text-red-600 dark:text-red-400" role="alert">
             {state.error}
