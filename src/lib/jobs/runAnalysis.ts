@@ -1,36 +1,52 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { analyzeVideo } from "@/lib/gemini/analyze";
 
-// STUB (Phase 5). Simulates the analysis pipeline so the job state machine and
-// client polling can be tested end-to-end before Gemini is wired in. Phase 6
-// replaces the body with the real pipeline (service-role download → Files API →
-// generateContent → validate → persist report + insights).
+// Orchestrates one analysis run in the background (not awaited by the route).
+// Phase 6: download the video, run the Gemini pipeline, and store the raw model
+// output on the job so it is inspectable. Phase 7 adds JSON validation, a repair
+// pass, and persistence into analysis_reports / report_insights.
 //
-// Contract: runs in the background (not awaited by the route) and ALWAYS ends
-// the job in "completed" or "failed" — it must never leave a job "processing".
-// Uses the service-role client because there is no user session here.
+// Contract: ALWAYS end the job in "completed" or "failed" — never leave it
+// "processing". Uses the service-role client (no user session here).
 export async function runAnalysis(jobId: string, videoId: string): Promise<void> {
   const admin = createAdminClient();
   const startedAt = Date.now();
 
   try {
-    // Simulate model latency so the UI shows a real processing → done transition.
-    await new Promise((resolve) => setTimeout(resolve, 4000));
-
-    // Dev-only affordance: naming an upload with "fail" exercises the failure
-    // path (removed in Phase 6 when real errors can occur).
-    const { data: video } = await admin
+    const { data: video, error: videoErr } = await admin
       .from("videos")
-      .select("title")
+      .select(
+        "storage_path, mime_type, analysis_goal, belt_level, gi_type, starting_position",
+      )
       .eq("id", videoId)
-      .maybeSingle();
-    if (video?.title?.toLowerCase().includes("fail")) {
-      throw new Error('Simulated failure (the title contains "fail").');
+      .single();
+    if (videoErr || !video) {
+      throw new Error(videoErr?.message ?? "Video not found.");
     }
+
+    const { data: blob, error: downloadErr } = await admin.storage
+      .from("rolls")
+      .download(video.storage_path);
+    if (downloadErr || !blob) {
+      throw new Error(downloadErr?.message ?? "Could not download the video.");
+    }
+
+    const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+    const rawResponse = await analyzeVideo({
+      bytes: blob,
+      mimeType: video.mime_type ?? "video/mp4",
+      model,
+      goal: video.analysis_goal,
+      beltLevel: video.belt_level,
+      giType: video.gi_type,
+      startingPosition: video.starting_position,
+    });
 
     await admin
       .from("analysis_jobs")
       .update({
         status: "completed",
+        raw_response: rawResponse,
         completed_at: new Date().toISOString(),
         processing_ms: Date.now() - startedAt,
       })

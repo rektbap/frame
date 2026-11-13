@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { runAnalysis } from "@/lib/jobs/runAnalysis";
+import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 
 const bodySchema = z.object({ videoId: z.uuid() });
-
-const PROMPT_VERSION = "v1";
 
 // POST /api/analyze — create an analysis job for a video and kick off the
 // background run. Returns the job id immediately; the client polls for status.
@@ -58,7 +57,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ jobId: active.id, status: "processing" });
   }
 
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
   const { data: job, error: jobErr } = await supabase
     .from("analysis_jobs")
     .insert({

@@ -52,6 +52,42 @@ export const BJJ_POSITIONS = [
 ] as const;
 export type BjjPosition = (typeof BJJ_POSITIONS)[number];
 
+export const BJJ_EVENTS = [
+  "guard pass",
+  "sweep",
+  "submission attempt",
+  "escape",
+  "reversal",
+  "back take",
+  "takedown",
+  "failed takedown",
+  "guard recovery",
+  "control loss",
+  "dominant position established",
+  "reset",
+  "unclear",
+] as const;
+export type BjjEvent = (typeof BJJ_EVENTS)[number];
+
+export const BJJ_FAILURE_CAUSES = [
+  "lost inside position",
+  "accepted crossface",
+  "flattened shoulders",
+  "weak frames",
+  "poor head position",
+  "exposed back",
+  "poor hip angle",
+  "overextended arm",
+  "weak grip fighting",
+  "lost knee-elbow connection",
+  "failed to control distance",
+  "poor weight distribution",
+  "rushed transition",
+  "failed to stabilize position",
+  "unclear due to visibility",
+] as const;
+export type BjjFailureCause = (typeof BJJ_FAILURE_CAUSES)[number];
+
 export const VIDEO_STATUSES = [
   "uploaded",
   "processing",
