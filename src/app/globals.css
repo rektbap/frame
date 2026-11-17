@@ -1,26 +1,117 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  Frame design tokens — the cross-platform source of truth.
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  Raw values live here as semantic CSS variables so they can be ported verbatim
+  to a React Native / Expo theme later. `@theme inline` maps the core ones to
+  Tailwind utilities (bg-surface, text-ink, …); dark mode swaps the values.
+  Color is reserved for meaning — belt rank, review confidence, job status, and
+  one temporal "signal" accent — never decoration.
+*/
+
+:root {
+  /* Neutrals — cool slate on chalk */
+  --page: #f2f4f6;
+  --surface: #ffffff;
+  --surface-sunken: #ecf0f3;
+  --ink: #141a21;
+  --secondary: #596573;
+  --muted: #8a94a0;
+  --line: #e1e6eb;
+  --line-strong: #cbd2da;
+
+  /* Signal — the one temporal / interactive accent (playhead, focus, in-progress) */
+  --signal: #1667e0;
+  --signal-contrast: #ffffff;
+
+  /* Confidence — honesty, not alarm (low is muted, never red) */
+  --confidence-high: #2e7d54;
+  --confidence-medium: #b07a1e;
+  --confidence-low: #6b7682;
+
+  /* Job status */
+  --status-uploaded: #6b7682;
+  --status-processing: #1667e0;
+  --status-completed: #2e7d54;
+  --status-failed: #c0392b;
+
+  /* Semantic */
+  --success: #2e7d54;
+  --warning: #b07a1e;
+  --danger: #c0392b;
+
+  /* Belt ranks — the sport's own color system */
+  --belt-white: #d9dee3;
+  --belt-blue: #2e5bd6;
+  --belt-purple: #6b3fb8;
+  --belt-brown: #7a4b2c;
+  --belt-black: #1a1e24;
+  --belt-black-bar: #c33a3a;
+
+  /* Radii — vary by role, never one value on everything */
+  --round-input: 6px;
+  --round-control: 10px;
+  --round-surface: 14px;
+  --round-chip: 999px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --page: #0d131a;
+    --surface: #141d26;
+    --surface-sunken: #0f171f;
+    --ink: #e7ecf1;
+    --secondary: #9aa7b4;
+    --muted: #68747f;
+    --line: #243040;
+    --line-strong: #32404f;
+
+    --signal: #4d94ff;
+    --signal-contrast: #0d131a;
+
+    --confidence-high: #4caf80;
+    --confidence-medium: #d6a24a;
+    --confidence-low: #8a94a0;
+
+    --status-uploaded: #8a94a0;
+    --status-processing: #4d94ff;
+    --status-completed: #4caf80;
+    --status-failed: #e2685a;
+
+    --success: #4caf80;
+    --warning: #d6a24a;
+    --danger: #e2685a;
+
+    --belt-white: #d9dee3;
+    --belt-blue: #4d7bea;
+    --belt-purple: #9166d6;
+    --belt-brown: #a06b45;
+    --belt-black: #1b1f27;
+    --belt-black-bar: #e2685a;
   }
 }
 
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-signal: var(--signal);
+  --color-signal-contrast: var(--signal-contrast);
+
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", monospace;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
 }
