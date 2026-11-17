@@ -35,6 +35,12 @@ export default async function DashboardPage() {
           >
             Upload a roll
           </Link>
+          <Link
+            href="/settings"
+            className="text-sm font-medium text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+          >
+            Settings
+          </Link>
           <form action={signOut}>
             <button
               type="submit"

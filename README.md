@@ -13,7 +13,7 @@ depends on camera angle and visibility, and the model can be wrong.
 - Next.js (App Router) + TypeScript
 - Tailwind CSS
 - Supabase — auth, Postgres, storage (with row-level security)
-- Google Gemini (`gemini-2.5-flash`) for video analysis
+- Google Gemini (`gemini-3.5-flash`, with fallback to other flash models) for video analysis
 - Zod for validating model output
 
 ## Required services
@@ -35,7 +35,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client + server | Supabase anon/public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | server only | Service role key — never exposed to the browser |
 | `GEMINI_API_KEY` | server only | Gemini API key |
-| `GEMINI_MODEL` | server only | Defaults to `gemini-2.5-flash`; stored on each job |
+| `GEMINI_MODEL` | server only | Defaults to `gemini-3.5-flash`; stored on each job |
 | `NEXT_PUBLIC_MAX_UPLOAD_MB` | client | Upload size guard (free-tier storage cap) |
 
 ## Supabase setup
@@ -82,7 +82,11 @@ Useful scripts:
 5. A valid report is persisted (`analysis_reports` + `report_insights`) and shown
    to the user, who can rate each insight.
 
-The Gemini API key is only ever used server-side.
+The pipeline retries transient Gemini failures (model overload / 429, network
+blips) with exponential backoff, and falls back across flash models if one stays
+overloaded, so a temporary outage doesn't fail the job. The model that actually
+produced a report is recorded on the job. The Gemini API key is only ever used
+server-side.
 
 ## MVP limitations
 
