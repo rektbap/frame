@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { InsightFeedback } from "@/components/InsightFeedback";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
-import { cap } from "@/lib/format";
+import { SeekTimecode } from "@/components/SeekTimecode";
+import { cap, timecodeToSeconds } from "@/lib/format";
 import type { InsightRating } from "@/lib/constants";
 
 export type InsightFeedbackView = {
@@ -60,9 +61,9 @@ export function InsightCard({
           <span className="font-mono text-xs text-muted">
             {String(insight.ordinal).padStart(2, "0")}
           </span>
-          <span className="font-mono text-base font-medium">
+          <SeekTimecode seconds={timecodeToSeconds(insight.timestamp)}>
             {insight.timestamp}
-          </span>
+          </SeekTimecode>
           <span className="text-sm text-secondary">
             {cap(insight.position)} → {insight.event}
           </span>

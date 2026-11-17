@@ -10,3 +10,11 @@ export function timecodeToSeconds(ts: string): number {
   if (parts.length === 2) return parts[0] * 60 + parts[1];
   return parts[0] ?? 0;
 }
+
+// Format seconds back to a "m:ss" clock.
+export function secondsToTimecode(total: number): string {
+  const t = Number.isFinite(total) && total > 0 ? total : 0;
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}

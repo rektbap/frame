@@ -1,9 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@/lib/constants";
+import { timecodeToSeconds } from "@/lib/format";
 import { BeltChip } from "@/components/BeltChip";
-import { BracketCorners } from "@/components/BracketCorners";
-import { MomentTimeline } from "@/components/MomentTimeline";
+import { ReportPlayer } from "@/components/ReportPlayer";
 import {
   InsightCard,
   type InsightFeedbackView,
@@ -151,18 +151,17 @@ export default async function VideoReportPage({
       </header>
 
       {videoUrl && (
-        <div className="relative mt-6 overflow-hidden rounded-[var(--round-surface)] border border-line bg-black">
-          <video
-            controls
-            preload="metadata"
-            src={videoUrl}
-            className="aspect-video w-full"
+        <div className="mt-6">
+          <ReportPlayer
+            videoUrl={videoUrl}
+            moments={insights.map((insight) => ({
+              ordinal: insight.ordinal,
+              timestamp: insight.timestamp,
+              seconds: timecodeToSeconds(insight.timestamp),
+            }))}
           />
-          <BracketCorners />
         </div>
       )}
-
-      {report && insights.length > 0 && <MomentTimeline moments={insights} />}
 
       {!report ? (
         <div className="mt-8 rounded-[var(--round-surface)] border border-dashed border-line p-8 text-center text-sm text-secondary">

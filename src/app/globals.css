@@ -115,3 +115,26 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
 }
+
+/* The one orchestrated motion: viewfinder brackets frame the video on load and
+   re-snap when you seek to a key moment. Off under reduced-motion. */
+@keyframes bracket-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+.bracket-reveal {
+  animation: bracket-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bracket-reveal {
+    animation: none;
+  }
+}
