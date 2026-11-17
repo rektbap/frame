@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
+import { InsightFeedback } from "@/components/InsightFeedback";
+import type { InsightRating } from "@/lib/constants";
+
+export type InsightFeedbackView = {
+  rating: InsightRating;
+  comment: string | null;
+};
 
 export type ReportInsightView = {
+  id: string;
   ordinal: number;
   timestamp: string;
   position: string;
@@ -50,7 +58,13 @@ function Field({
   );
 }
 
-export function InsightCard({ insight }: { insight: ReportInsightView }) {
+export function InsightCard({
+  insight,
+  feedback,
+}: {
+  insight: ReportInsightView;
+  feedback: InsightFeedbackView | null;
+}) {
   return (
     <div className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -80,7 +94,11 @@ export function InsightCard({ insight }: { insight: ReportInsightView }) {
         )}
       </div>
 
-      {/* Phase 9: per-insight feedback buttons go here. */}
+      <InsightFeedback
+        insightId={insight.id}
+        initialRating={feedback?.rating ?? null}
+        initialComment={feedback?.comment ?? ""}
+      />
     </div>
   );
 }

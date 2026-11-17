@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ANALYSIS_GOAL_LABELS } from "@/lib/constants";
-import { InsightCard, type ReportInsightView } from "@/components/InsightCard";
+import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@/lib/constants";
+import {
+  InsightCard,
+  type InsightFeedbackView,
+  type ReportInsightView,
+} from "@/components/InsightCard";
 
 type VideoView = {
   id: string;
@@ -72,15 +76,37 @@ export default async function VideoReportPage({
   const report = reportData as ReportView | null;
 
   let insights: ReportInsightView[] = [];
+  const feedbackByInsight: Record<string, InsightFeedbackView> = {};
   if (report) {
     const { data: insightData } = await supabase
       .from("report_insights")
       .select(
-        "ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
+        "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
       )
       .eq("report_id", report.id)
       .order("ordinal", { ascending: true });
     insights = (insightData ?? []) as ReportInsightView[];
+
+    if (insights.length > 0) {
+      const { data: feedbackData } = await supabase
+        .from("insight_feedback")
+        .select("insight_id, rating, comment")
+        .in(
+          "insight_id",
+          insights.map((insight) => insight.id),
+        );
+      const rows = (feedbackData ?? []) as Array<{
+        insight_id: string;
+        rating: InsightRating;
+        comment: string | null;
+      }>;
+      for (const row of rows) {
+        feedbackByInsight[row.insight_id] = {
+          rating: row.rating,
+          comment: row.comment,
+        };
+      }
+    }
   }
 
   const { data: signed } = await supabase.storage
@@ -155,7 +181,11 @@ export default async function VideoReportPage({
             <div className="mt-3 flex flex-col gap-4">
               {insights.length > 0 ? (
                 insights.map((insight) => (
-                  <InsightCard key={insight.ordinal} insight={insight} />
+                  <InsightCard
+                    key={insight.ordinal}
+                    insight={insight}
+                    feedback={feedbackByInsight[insight.id] ?? null}
+                  />
                 ))
               ) : (
                 <p className="text-sm text-zinc-500">

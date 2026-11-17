@@ -95,3 +95,11 @@ export const VIDEO_STATUSES = [
   "failed",
 ] as const;
 export type VideoStatus = (typeof VIDEO_STATUSES)[number];
+
+export const INSIGHT_RATINGS = [
+  { value: "useful", label: "Useful" },
+  { value: "somewhat_useful", label: "Somewhat useful" },
+  { value: "wrong", label: "Wrong" },
+  { value: "unclear", label: "Unclear" },
+] as const;
+export type InsightRating = (typeof INSIGHT_RATINGS)[number]["value"];
