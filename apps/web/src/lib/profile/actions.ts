@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { BELT_LEVELS } from "@/lib/constants";
+import { BELT_LEVELS } from "@frame/core/constants";
 
 export type ProfileState = { error: string | null; saved: boolean };
 

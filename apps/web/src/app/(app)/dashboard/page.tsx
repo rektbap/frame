@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
-import type { VideoRow } from "@/lib/types";
+import type { VideoRow } from "@frame/core/types";
 
 export default async function DashboardPage() {
   const supabase = await createClient();

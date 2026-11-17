@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { createVideo } from "@/lib/videos/actions";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
-import { cap } from "@/lib/format";
+import { cap } from "@frame/core/format";
 import {
   ANALYSIS_GOALS,
   BELT_LEVELS,
@@ -16,7 +16,7 @@ import {
   type AnalysisGoal,
   type BeltLevel,
   type GiType,
-} from "@/lib/constants";
+} from "@frame/core/constants";
 
 const MAX_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50");
 const MAX_BYTES = MAX_MB * 1024 * 1024;

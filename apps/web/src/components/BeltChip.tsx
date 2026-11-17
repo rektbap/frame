@@ -1,4 +1,4 @@
-import { cap } from "@/lib/format";
+import { cap } from "@frame/core/format";
 
 const BELT_COLORS: Record<string, string> = {
   white: "var(--belt-white)",

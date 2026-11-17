@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { createVideoSchema, type CreateVideoInput } from "@/lib/schema/forms";
+import { createVideoSchema, type CreateVideoInput } from "@frame/core/schema/forms";
 
 export type CreateVideoResult = { error: string | null; videoId?: string };
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { feedbackSchema, type FeedbackInput } from "@/lib/schema/feedback";
+import { feedbackSchema, type FeedbackInput } from "@frame/core/schema/feedback";
 
 export type FeedbackResult = { error: string | null };
 

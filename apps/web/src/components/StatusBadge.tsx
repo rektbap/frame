@@ -1,4 +1,4 @@
-import type { VideoStatus } from "@/lib/constants";
+import type { VideoStatus } from "@frame/core/constants";
 
 const STATUS: Record<VideoStatus, { label: string; color: string }> = {
   uploaded: { label: "Uploaded", color: "var(--status-uploaded)" },

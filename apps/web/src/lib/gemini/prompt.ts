@@ -3,7 +3,7 @@ import {
   BJJ_EVENTS,
   BJJ_FAILURE_CAUSES,
   BJJ_POSITIONS,
-} from "@/lib/constants";
+} from "@frame/core/constants";
 
 // Bump this whenever the prompt changes; each job stores the version that
 // produced it (analysis_jobs.prompt_version).

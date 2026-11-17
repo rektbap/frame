@@ -7,7 +7,7 @@ import {
   credentialsSchema,
   emailSchema,
   resetPasswordSchema,
-} from "@/lib/schema/auth";
+} from "@frame/core/schema/auth";
 
 export type AuthState = { error: string | null };
 export type ResetRequestState = { error: string | null; sent: boolean };

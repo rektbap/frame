@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ANALYSIS_GOALS, BELT_LEVELS, GI_TYPES } from "@/lib/constants";
+import { ANALYSIS_GOALS, BELT_LEVELS, GI_TYPES } from "../constants";
 
 const GOAL_VALUES = ANALYSIS_GOALS.map((g) => g.value) as [string, ...string[]];
 const GI_VALUES = GI_TYPES.map((g) => g.value) as [string, ...string[]];

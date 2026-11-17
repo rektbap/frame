@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BracketCorners } from "@/components/BracketCorners";
-import { secondsToTimecode } from "@/lib/format";
+import { secondsToTimecode } from "@frame/core/format";
 
 type Moment = { ordinal: number; timestamp: string; seconds: number };
 

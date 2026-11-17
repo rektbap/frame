@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { BELT_LEVELS } from "@/lib/constants";
+import { BELT_LEVELS } from "@frame/core/constants";
 import { updateProfile, type ProfileState } from "@/lib/profile/actions";
-import { cap } from "@/lib/format";
+import { cap } from "@frame/core/format";
 
 export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(

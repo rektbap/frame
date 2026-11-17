@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { INSIGHT_RATINGS, type InsightRating } from "@/lib/constants";
+import { INSIGHT_RATINGS, type InsightRating } from "@frame/core/constants";
 import { submitFeedback } from "@/lib/feedback/actions";
 
 type Status = "idle" | "saving" | "saved" | "error";

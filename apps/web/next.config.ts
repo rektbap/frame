@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Transpile the shared TypeScript source in @frame/core (published as source,
+  // not pre-built) so Turbopack/webpack compile it with the app.
+  transpilePackages: ["@frame/core"],
 };
 
 export default nextConfig;

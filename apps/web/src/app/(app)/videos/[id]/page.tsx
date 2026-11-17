@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@/lib/constants";
-import { timecodeToSeconds } from "@/lib/format";
+import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@frame/core/constants";
+import { timecodeToSeconds } from "@frame/core/format";
 import { BeltChip } from "@/components/BeltChip";
 import { ReportPlayer } from "@/components/ReportPlayer";
 import {

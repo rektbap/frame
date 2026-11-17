@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INSIGHT_RATINGS } from "@/lib/constants";
+import { INSIGHT_RATINGS } from "../constants";
 
 const RATING_VALUES = INSIGHT_RATINGS.map((r) => r.value) as [
   string,

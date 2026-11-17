@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@/lib/constants";
+import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@frame/core/constants";
 import { getJob, startAnalysis } from "@/lib/jobs/client";
-import type { JobRow, VideoRow } from "@/lib/types";
+import type { JobRow, VideoRow } from "@frame/core/types";
 
 const POLL_MS = 3000;
 

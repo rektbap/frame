@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { InsightFeedback } from "@/components/InsightFeedback";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { SeekTimecode } from "@/components/SeekTimecode";
-import { cap, timecodeToSeconds } from "@/lib/format";
-import type { InsightRating } from "@/lib/constants";
+import { cap, timecodeToSeconds } from "@frame/core/format";
+import type { InsightRating } from "@frame/core/constants";
 
 export type InsightFeedbackView = {
   rating: InsightRating;

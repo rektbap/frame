@@ -1,6 +1,6 @@
 import { getGeminiClient, withRetry } from "@/lib/gemini/analyze";
 import { REPORT_SCHEMA_TEXT } from "@/lib/gemini/prompt";
-import { reportSchema, type Report } from "@/lib/schema/report";
+import { reportSchema, type Report } from "@frame/core/schema/report";
 
 export type ValidationIssue = { path: string; message: string };
 
