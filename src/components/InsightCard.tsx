@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { InsightFeedback } from "@/components/InsightFeedback";
+import { ConfidenceBadge } from "@/components/ConfidenceBadge";
+import { cap } from "@/lib/format";
 import type { InsightRating } from "@/lib/constants";
 
 export type InsightFeedbackView = {
@@ -21,16 +23,6 @@ export type ReportInsightView = {
   visibility_notes: string | null;
 };
 
-const CONFIDENCE_STYLES: Record<ReportInsightView["confidence"], string> = {
-  high: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
-  medium: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  low: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-};
-
-function cap(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function Field({
   label,
   children,
@@ -42,18 +34,14 @@ function Field({
 }) {
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-        {label}
-      </p>
-      <p
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd
         className={`mt-0.5 text-sm leading-relaxed ${
-          muted
-            ? "text-zinc-500 dark:text-zinc-400"
-            : "text-zinc-800 dark:text-zinc-200"
+          muted ? "text-muted" : "text-ink"
         }`}
       >
         {children}
-      </p>
+      </dd>
     </div>
   );
 }
@@ -66,23 +54,23 @@ export function InsightCard({
   feedback: InsightFeedbackView | null;
 }) {
   return (
-    <div className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
+    <article className="rounded-[var(--round-surface)] border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="font-mono font-medium">{insight.timestamp}</span>
-          <span className="text-zinc-400">·</span>
-          <span className="text-zinc-600 dark:text-zinc-400">
+        <div className="flex items-baseline gap-3">
+          <span className="font-mono text-xs text-muted">
+            {String(insight.ordinal).padStart(2, "0")}
+          </span>
+          <span className="font-mono text-base font-medium">
+            {insight.timestamp}
+          </span>
+          <span className="text-sm text-secondary">
             {cap(insight.position)} → {insight.event}
           </span>
         </div>
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${CONFIDENCE_STYLES[insight.confidence]}`}
-        >
-          {insight.confidence} confidence
-        </span>
+        <ConfidenceBadge level={insight.confidence} />
       </div>
 
-      <div className="mt-4 flex flex-col gap-3">
+      <dl className="mt-4 grid gap-3">
         <Field label="What happened">{insight.what_happened}</Field>
         <Field label="Likely cause">{insight.likely_cause}</Field>
         <Field label="Correction">{insight.correction}</Field>
@@ -92,13 +80,13 @@ export function InsightCard({
             {insight.visibility_notes}
           </Field>
         )}
-      </div>
+      </dl>
 
       <InsightFeedback
         insightId={insight.id}
         initialRating={feedback?.rating ?? null}
         initialComment={feedback?.comment ?? ""}
       />
-    </div>
+    </article>
   );
 }

@@ -50,31 +50,42 @@ export function InsightFeedback({
   }
 
   return (
-    <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800/60">
+    <div className="mt-5 border-t border-line pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-xs font-medium text-zinc-500">
+        <span className="mr-1 text-xs font-medium text-muted">
           Was this useful?
         </span>
-        {INSIGHT_RATINGS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => handleRate(option.value)}
-            aria-pressed={rating === option.value}
-            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-              rating === option.value
-                ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                : "border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
+        {INSIGHT_RATINGS.map((option) => {
+          const selected = rating === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => handleRate(option.value)}
+              aria-pressed={selected}
+              className="rounded-[var(--round-chip)] border px-2.5 py-1 text-xs font-medium transition-colors"
+              style={
+                selected
+                  ? {
+                      backgroundColor: "var(--ink)",
+                      color: "var(--page)",
+                      borderColor: "var(--ink)",
+                    }
+                  : {
+                      borderColor: "var(--line-strong)",
+                      color: "var(--secondary)",
+                    }
+              }
+            >
+              {option.label}
+            </button>
+          );
+        })}
         {status === "saving" && (
-          <span className="text-xs text-zinc-400">Saving…</span>
+          <span className="text-xs text-muted">Saving…</span>
         )}
         {status === "saved" && (
-          <span className="text-xs text-green-600 dark:text-green-400">
+          <span className="text-xs" style={{ color: "var(--success)" }}>
             Saved
           </span>
         )}
@@ -88,12 +99,14 @@ export function InsightFeedback({
           placeholder="Add an optional note…"
           rows={2}
           maxLength={1000}
-          className="mt-2 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+          className="mt-2 w-full rounded-[var(--round-input)] border border-line bg-transparent px-3 py-2 text-sm outline-none focus:border-line-strong"
         />
       )}
 
       {error && (
-        <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
+        <p className="mt-1 text-xs" style={{ color: "var(--danger)" }}>
+          {error}
+        </p>
       )}
     </div>
   );
