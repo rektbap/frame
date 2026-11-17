@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { FrameMark } from "@/components/brand/FrameMark";
+import { BracketCorners } from "@/components/BracketCorners";
+import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 
 const steps = [
   {
@@ -7,71 +10,121 @@ const steps = [
   },
   {
     title: "Get a roll review",
-    body: "Frame reviews the footage and surfaces the few key moments that changed the round, with the likely technical cause.",
+    body: "Frame surfaces the few key moments that changed the round, each with the likely technical cause.",
   },
   {
     title: "Train the fix",
-    body: "Each moment comes with a suggested correction and a drill, plus one priority focus for your next class.",
+    body: "Every moment comes with a correction and a drill, plus one priority focus for your next class.",
   },
 ];
+
+function PrimaryLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      className="rounded-[var(--round-control)] px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90"
+      style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
+    >
+      {children}
+    </Link>
+  );
+}
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
-        <span className="text-lg font-semibold tracking-tight">Frame</span>
-        <nav className="flex items-center gap-3 text-sm">
+        <FrameMark />
+        <nav className="flex items-center gap-2 text-sm">
           <Link
             href="/login"
-            className="rounded-md px-3 py-1.5 text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+            className="rounded-[var(--round-control)] px-3 py-1.5 font-medium text-secondary transition-colors hover:text-ink"
           >
             Log in
           </Link>
           <Link
             href="/signup"
-            className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-zinc-50 transition-colors hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="rounded-[var(--round-control)] px-3 py-1.5 font-medium transition-opacity hover:opacity-90"
+            style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
           >
             Get started
           </Link>
         </nav>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-6">
-        <section className="flex flex-col items-start gap-6 pt-20 pb-16 sm:pt-28">
-          <h1 className="max-w-2xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-            AI roll review for BJJ.
-          </h1>
-          <p className="max-w-xl text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Upload your rolls. Find your leaks. Frame reviews your sparring
-            footage and gives you the key moments that changed the round and one
-            clear training focus for next class.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link
-              href="/signup"
-              className="rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-50 transition-colors hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
-            >
-              Upload a roll
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-md border border-zinc-300 px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-600"
-            >
-              Log in
-            </Link>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6">
+        <section className="grid gap-12 pt-16 pb-20 sm:pt-24 lg:grid-cols-2 lg:items-center">
+          <div className="flex flex-col items-start gap-6">
+            <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
+              Upload your rolls.
+              <br />
+              Find your leaks.
+            </h1>
+            <p className="max-w-md text-lg leading-relaxed text-secondary">
+              Frame reviews your sparring footage and gives you the few key
+              moments that changed the round — the likely cause, a correction,
+              and one clear training focus for next class.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <PrimaryLink href="/signup">Upload a roll</PrimaryLink>
+              <Link
+                href="/login"
+                className="rounded-[var(--round-control)] border border-line-strong px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-ink"
+              >
+                Log in
+              </Link>
+            </div>
+          </div>
+
+          <div className="w-full">
+            <div className="relative aspect-video overflow-hidden rounded-[var(--round-surface)] border border-line bg-black">
+              <BracketCorners />
+              <span className="absolute left-4 top-4 font-mono text-xs text-white/70">
+                00:40
+              </span>
+              <span className="absolute inset-0 flex items-center justify-center">
+                <svg
+                  width="48"
+                  height="48"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth="1.5"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M10 9l5 3-5 3V9z" fill="rgba(255,255,255,0.45)" />
+                </svg>
+              </span>
+            </div>
+
+            <div className="mt-3 rounded-[var(--round-surface)] border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2 text-sm">
+                  <span className="font-mono text-xs text-muted">01</span>
+                  <span className="font-mono font-medium">00:40</span>
+                  <span className="text-secondary">standing → sweep</span>
+                </div>
+                <ConfidenceBadge level="high" />
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-ink">
+                The guard pull landed, but the passer closed the distance before
+                frames were set.
+              </p>
+            </div>
           </div>
         </section>
 
-        <section className="grid gap-6 border-t border-zinc-200 py-14 sm:grid-cols-3 dark:border-zinc-800">
+        <section className="grid gap-8 border-t border-line py-14 sm:grid-cols-3">
           {steps.map((step, i) => (
             <div key={step.title} className="flex flex-col gap-2">
-              <span className="text-sm font-mono text-zinc-400">
+              <span className="font-mono text-sm text-muted">
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <h2 className="text-base font-semibold tracking-tight">
+              <h2 className="font-display text-base font-semibold tracking-tight">
                 {step.title}
               </h2>
-              <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm leading-relaxed text-secondary">
                 {step.body}
               </p>
             </div>
@@ -79,7 +132,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="mx-auto w-full max-w-5xl px-6 py-8 text-xs text-zinc-500">
+      <footer className="mx-auto w-full max-w-5xl px-6 py-8 text-xs leading-relaxed text-muted">
         Frame gives suggestions based on video visibility. It is a training tool,
         not a replacement for your coach.
       </footer>

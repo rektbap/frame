@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@/lib/constants";
-import { FrameMark } from "@/components/brand/FrameMark";
 import { BeltChip } from "@/components/BeltChip";
 import { BracketCorners } from "@/components/BracketCorners";
 import { MomentTimeline } from "@/components/MomentTimeline";
@@ -136,12 +134,8 @@ export default async function VideoReportPage({
     ANALYSIS_GOAL_LABELS[video.analysis_goal] ?? video.analysis_goal;
 
   return (
-    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
-      <Link href="/dashboard" className="inline-flex text-ink">
-        <FrameMark />
-      </Link>
-
-      <header className="mt-6">
+    <div className="mx-auto w-full max-w-3xl px-6 py-8">
+      <header>
         <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight">
           {video.title}
         </h1>
