@@ -23,17 +23,44 @@ const POLL_INTERVAL_MS = 3000;
 const GENERATE_RETRIES = 3;
 const RETRY_BASE_MS = 2000;
 
-// Gemini returns 503 (model overloaded) and 429 (rate limit) as transient,
-// retryable errors. The SDK packs the status into the thrown error message.
+// Flatten an error and its cause chain into one searchable string. Node's
+// `TypeError: fetch failed` hides the real reason (e.g. ECONNRESET) in err.cause.
+export function describeError(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 5; depth++) {
+    if (current instanceof Error) {
+      parts.push(current.message);
+      const code = (current as { code?: unknown }).code;
+      if (typeof code === "string") parts.push(code);
+      current = (current as { cause?: unknown }).cause;
+    } else {
+      parts.push(String(current));
+      break;
+    }
+  }
+  return parts.filter(Boolean).join(" | ");
+}
+
+// Transient, retryable failures: model overload (503/429), upstream 5xx, and
+// network blips (Node surfaces these as "fetch failed" plus a cause like
+// ECONNRESET / socket hang up / ETIMEDOUT).
 function isTransient(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /"code":\s*(?:503|429)|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(
-    msg,
+  return /"code":\s*(?:429|500|502|503|504)|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|terminated|UND_ERR|other side closed/i.test(
+    describeError(err),
   );
 }
 
+export function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured.");
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
 // Retries a call on transient errors with exponential backoff + jitter.
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   let lastErr: unknown;
   for (let attempt = 0; attempt <= GENERATE_RETRIES; attempt++) {
     try {
@@ -52,20 +79,34 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   throw lastErr;
 }
 
-// Runs the Gemini Files API pipeline and returns the model's raw JSON text.
-// Parsing, validation, repair, and persistence happen in the caller (Phase 7).
-export async function analyzeVideo(input: AnalyzeInput): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured.");
-  }
-  const ai = new GoogleGenAI({ apiKey });
+// Alternate flash models to try if the primary stays overloaded after retries.
+// They have separate capacity, so a fallback often succeeds during a spike; the
+// uploaded video is reused across attempts.
+function modelChain(primary: string): string[] {
+  return [
+    ...new Set([
+      primary,
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-flash-latest",
+    ]),
+  ];
+}
 
-  // 1. Upload the video to the Files API.
-  const uploaded = await ai.files.upload({
-    file: input.bytes,
-    config: { mimeType: input.mimeType },
-  });
+// Runs the Gemini Files API pipeline and returns the raw JSON text plus the
+// model that actually produced it. Validation/persistence happen in the caller.
+export async function analyzeVideo(
+  input: AnalyzeInput,
+): Promise<{ rawText: string; usedModel: string }> {
+  const ai = getGeminiClient();
+
+  // 1. Upload the video to the Files API (retried on transient/network errors).
+  const uploaded = await withRetry(() =>
+    ai.files.upload({
+      file: input.bytes,
+      config: { mimeType: input.mimeType },
+    }),
+  );
   const name = uploaded.name;
   if (!name) {
     throw new Error("Gemini did not return a file name after upload.");
@@ -80,7 +121,7 @@ export async function analyzeVideo(input: AnalyzeInput): Promise<string> {
         throw new Error("Gemini timed out while processing the video.");
       }
       await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-      file = await ai.files.get({ name });
+      file = await withRetry(() => ai.files.get({ name }));
     }
     if (String(file.state) === "FAILED") {
       throw new Error("Gemini could not process the video file.");
@@ -92,33 +133,55 @@ export async function analyzeVideo(input: AnalyzeInput): Promise<string> {
     const fileUri = file.uri;
     const fileMimeType = file.mimeType;
 
-    // 3. Request the structured review as JSON.
+    // 3. Request the structured review as JSON. Try the primary model, then
+    //    fall back to alternates if it stays overloaded after retries.
     const prompt = buildAnalysisPrompt({
       goal: input.goal,
       beltLevel: input.beltLevel,
       giType: input.giType,
       startingPosition: input.startingPosition,
     });
-    const response = await withRetry(() =>
-      ai.models.generateContent({
-        model: input.model,
-        contents: createUserContent([
-          createPartFromUri(fileUri, fileMimeType),
-          prompt,
-        ]),
-        config: {
-          responseMimeType: "application/json",
-          mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
-          temperature: 0.4,
-        },
-      }),
-    );
 
-    const rawText = response.text?.trim();
-    if (!rawText) {
-      throw new Error("Gemini returned an empty response.");
+    let rawText: string | undefined;
+    let usedModel = input.model;
+    let lastErr: unknown;
+    for (const model of modelChain(input.model)) {
+      try {
+        const response = await withRetry(() =>
+          ai.models.generateContent({
+            model,
+            contents: createUserContent([
+              createPartFromUri(fileUri, fileMimeType),
+              prompt,
+            ]),
+            config: {
+              responseMimeType: "application/json",
+              mediaResolution: MediaResolution.MEDIA_RESOLUTION_LOW,
+              temperature: 0.4,
+            },
+          }),
+        );
+        const text = response.text?.trim();
+        if (!text) {
+          throw new Error("Gemini returned an empty response.");
+        }
+        rawText = text;
+        usedModel = model;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (isTransient(err)) {
+          continue; // still overloaded after retries — try the next model
+        }
+        throw err; // non-transient — fail fast
+      }
     }
-    return rawText;
+    if (rawText === undefined) {
+      throw lastErr instanceof Error
+        ? lastErr
+        : new Error("All Gemini models were unavailable. Please try again.");
+    }
+    return { rawText, usedModel };
   } finally {
     // Best-effort cleanup; uploaded files also auto-expire after ~48h.
     try {

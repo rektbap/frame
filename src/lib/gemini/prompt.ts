@@ -9,6 +9,29 @@ import {
 // produced it (analysis_jobs.prompt_version).
 export const PROMPT_VERSION = "v1";
 
+// Shared by the analysis prompt and the repair pass so they never drift.
+export const REPORT_SCHEMA_TEXT = `{
+  "summary": "string — 1-3 sentences on what happened in the round overall",
+  "athlete_profile_assumption": "string | null — only if the video supports a guess about the athlete's style or level; otherwise null",
+  "overall_pattern": "string — the recurring theme across the round",
+  "priority_focus": "string — the single most important thing to fix",
+  "insights": [
+    {
+      "timestamp": "string — approximate, e.g. 0:45",
+      "position": "string — from the Positions taxonomy",
+      "event": "string — from the Events taxonomy",
+      "what_happened": "string — factual, specific to this moment",
+      "likely_cause": "string — likely technical cause (prefer a failure-cause term)",
+      "correction": "string — one concrete correction",
+      "drill": "string — one specific drill to work it",
+      "confidence": "low | medium | high",
+      "visibility_notes": "string | null — note when camera angle or visibility limits certainty"
+    }
+  ],
+  "next_training_focus": "string — one clear focus for next class",
+  "caveats": ["string — visibility/quality caveats; include at least one when visibility is poor"]
+}`;
+
 function bulletList(items: readonly string[]): string {
   return items.map((i) => `- ${i}`).join("\n");
 }
@@ -33,7 +56,7 @@ export function buildAnalysisPrompt(input: {
 
   return `You are a conservative Brazilian jiu-jitsu (BJJ) video reviewer. Analyze the attached video as a single BJJ sparring round (a "roll") from the perspective of the athlete who uploaded it.
 
-Return JSON ONLY. No markdown, no code fences, no commentary outside the JSON.
+Return JSON ONLY — a single JSON object (not an array), no markdown, no code fences, no commentary outside the JSON.
 
 ## The athlete's goal for this review
 ${goalLabel}
@@ -47,27 +70,7 @@ Identify ONLY the 3 highest-leverage moments that most changed the round. Return
 Use approximate timestamps from the video's own clock (e.g. "1:12"). Classify each moment's position and event using ONLY the taxonomies below. For "likely_cause", prefer a term from the failure-cause list when one fits; otherwise describe the cause in the same conservative style.
 
 ## Output JSON schema
-{
-  "summary": "string — 1-3 sentences on what happened in the round overall",
-  "athlete_profile_assumption": "string | null — only if the video supports a guess about the athlete's style or level; otherwise null",
-  "overall_pattern": "string — the recurring theme across the round",
-  "priority_focus": "string — the single most important thing to fix",
-  "insights": [
-    {
-      "timestamp": "string — approximate, e.g. \\"0:45\\"",
-      "position": "string — from the Positions taxonomy",
-      "event": "string — from the Events taxonomy",
-      "what_happened": "string — factual, specific to this moment",
-      "likely_cause": "string — likely technical cause (prefer a failure-cause term)",
-      "correction": "string — one concrete correction",
-      "drill": "string — one specific drill to work it",
-      "confidence": "low | medium | high",
-      "visibility_notes": "string | null — note when camera angle or visibility limits certainty"
-    }
-  ],
-  "next_training_focus": "string — one clear focus for next class",
-  "caveats": ["string — visibility/quality caveats; include at least one when visibility is poor"]
-}
+${REPORT_SCHEMA_TEXT}
 
 ## Positions taxonomy
 ${bulletList(BJJ_POSITIONS)}
