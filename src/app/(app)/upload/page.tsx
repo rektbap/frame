@@ -11,6 +11,13 @@ export default async function UploadPage() {
     redirect("/login");
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("belt_level")
+    .eq("id", user.id)
+    .maybeSingle();
+  const belt = (profile?.belt_level as string | null | undefined) ?? null;
+
   return (
     <div className="mx-auto w-full max-w-2xl px-6 py-8">
       <h1 className="font-display text-2xl font-bold tracking-tight">
@@ -21,7 +28,7 @@ export default async function UploadPage() {
         round or a few key exchanges works best.
       </p>
 
-      <UploadForm />
+      <UploadForm initialBelt={belt} />
     </div>
   );
 }

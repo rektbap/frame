@@ -45,14 +45,16 @@ function titleFromName(name: string): string {
   return (dot > 0 ? name.slice(0, dot) : name).slice(0, 200);
 }
 
-export function UploadForm() {
+export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState<AnalysisGoal>(ANALYSIS_GOALS[0].value);
-  const [belt, setBelt] = useState<BeltLevel | "">("");
+  const [belt, setBelt] = useState<BeltLevel | "">(
+    (initialBelt ?? "") as BeltLevel | "",
+  );
   const [gi, setGi] = useState<GiType | "">("");
   const [position, setPosition] = useState("");
 
