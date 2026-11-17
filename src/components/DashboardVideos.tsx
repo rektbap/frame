@@ -116,22 +116,22 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
       {rows.map((row) => (
         <li
           key={row.id}
-          className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+          className="rounded-[var(--round-surface)] border border-line bg-surface p-4"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="truncate font-medium">{row.title}</p>
-              <p className="mt-1 text-sm text-zinc-500">
+              <p className="truncate font-medium text-ink">{row.title}</p>
+              <p className="mt-1 text-sm text-secondary">
                 {ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal} ·{" "}
                 {formatDate(row.createdAt)}
               </p>
               {row.status === "processing" && (
-                <p className="mt-2 text-sm text-zinc-500">
+                <p className="mt-2 text-sm text-muted">
                   Analyzing — this can take a little while.
                 </p>
               )}
               {row.status === "failed" && row.errorMessage && (
-                <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                <p className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
                   {row.errorMessage}
                 </p>
               )}
@@ -142,6 +142,7 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
                 <Link
                   href={`/videos/${row.id}`}
                   className="text-sm font-medium underline-offset-4 hover:underline"
+                  style={{ color: "var(--signal)" }}
                 >
                   View report
                 </Link>
@@ -151,7 +152,8 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
                   type="button"
                   disabled={row.busy}
                   onClick={() => analyze(row.id)}
-                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-zinc-50 transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                  className="rounded-[var(--round-control)] px-3 py-1.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
+                  style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
                 >
                   {row.busy ? "Starting…" : "Analyze"}
                 </button>
@@ -161,7 +163,7 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
                   type="button"
                   disabled={row.busy}
                   onClick={() => analyze(row.id)}
-                  className="rounded-md border border-zinc-300 px-2.5 py-1 text-sm font-medium text-zinc-700 transition-colors hover:border-zinc-400 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300"
+                  className="rounded-[var(--round-control)] border border-line-strong px-2.5 py-1 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
                 >
                   {row.busy ? "Starting…" : "Retry"}
                 </button>

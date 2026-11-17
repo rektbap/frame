@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { createVideo } from "@/lib/videos/actions";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
+import { cap } from "@/lib/format";
 import {
   ANALYSIS_GOALS,
   BELT_LEVELS,
@@ -28,11 +29,7 @@ const STARTING_POSITIONS = BJJ_POSITIONS.filter(
 type Phase = "idle" | "uploading" | "saving" | "error";
 
 const SELECT_CLASS =
-  "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none dark:border-zinc-700";
-
-function cap(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+  "rounded-[var(--round-input)] border border-line bg-transparent px-3 py-2 text-sm text-ink outline-none focus:border-line-strong";
 
 function extOf(file: File): string {
   const fromName = file.name.split(".").pop();
@@ -181,25 +178,27 @@ export function UploadForm() {
             setDragging(false);
             pickFile(e.dataTransfer.files?.[0]);
           }}
-          className={`flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors ${
+          className={`flex w-full flex-col items-center justify-center gap-1 rounded-[var(--round-surface)] border-2 border-dashed px-6 py-12 text-center transition-colors ${
             dragging
-              ? "border-zinc-500 bg-zinc-50 dark:bg-zinc-900"
-              : "border-zinc-300 hover:border-zinc-400 dark:border-zinc-700"
+              ? "border-secondary bg-surface-sunken"
+              : "border-line hover:border-line-strong"
           }`}
         >
-          <span className="text-sm font-medium">
+          <span className="text-sm font-medium text-ink">
             Drag and drop your roll here
           </span>
-          <span className="text-sm text-zinc-500">or click to choose a file</span>
-          <span className="mt-1 text-xs text-zinc-400">
+          <span className="text-sm text-secondary">
+            or click to choose a file
+          </span>
+          <span className="mt-1 text-xs text-muted">
             MP4, MOV, WebM · up to {MAX_MB} MB
           </span>
         </button>
       ) : (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-4 rounded-[var(--round-surface)] border border-line bg-surface p-4">
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{file.name}</p>
-            <p className="mt-0.5 text-xs text-zinc-500">
+            <p className="truncate text-sm font-medium text-ink">{file.name}</p>
+            <p className="mt-0.5 text-xs text-muted">
               {(file.size / 1024 / 1024).toFixed(1)} MB
             </p>
           </div>
@@ -211,7 +210,7 @@ export function UploadForm() {
               setProgress(0);
               if (inputRef.current) inputRef.current.value = "";
             }}
-            className="shrink-0 text-sm font-medium text-zinc-500 underline-offset-4 hover:underline disabled:opacity-50"
+            className="shrink-0 text-sm font-medium text-secondary underline-offset-4 hover:underline disabled:opacity-50"
           >
             Replace
           </button>
@@ -219,7 +218,7 @@ export function UploadForm() {
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="title" className="text-sm font-medium">
+        <label htmlFor="title" className="text-sm font-medium text-ink">
           Title
         </label>
         <input
@@ -235,7 +234,7 @@ export function UploadForm() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="goal" className="text-sm font-medium">
+        <label htmlFor="goal" className="text-sm font-medium text-ink">
           Analysis goal
         </label>
         <select
@@ -254,14 +253,14 @@ export function UploadForm() {
       </div>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium">
+        <p className="text-sm font-medium text-ink">
           Optional details{" "}
-          <span className="font-normal text-zinc-500">
+          <span className="font-normal text-muted">
             — they help focus the review
           </span>
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <label className="flex flex-col gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <label className="flex flex-col gap-1.5 text-sm text-secondary">
             Belt level
             <select
               value={belt}
@@ -278,7 +277,7 @@ export function UploadForm() {
             </select>
           </label>
 
-          <label className="flex flex-col gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <label className="flex flex-col gap-1.5 text-sm text-secondary">
             Gi / No-gi
             <select
               value={gi}
@@ -295,7 +294,7 @@ export function UploadForm() {
             </select>
           </label>
 
-          <label className="flex flex-col gap-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <label className="flex flex-col gap-1.5 text-sm text-secondary">
             Starting position
             <select
               value={position}
@@ -316,18 +315,28 @@ export function UploadForm() {
 
       {phase === "uploading" && (
         <div className="flex flex-col gap-1.5">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div className="h-2 w-full overflow-hidden rounded-[var(--round-chip)] bg-surface-sunken">
             <div
-              className="h-full bg-zinc-900 transition-all dark:bg-zinc-100"
-              style={{ width: `${progress}%` }}
+              className="h-full transition-all"
+              style={{
+                width: `${progress}%`,
+                backgroundColor: "var(--signal)",
+              }}
             />
           </div>
-          <p className="text-xs text-zinc-500">Uploading… {progress}%</p>
+          <p className="text-xs text-muted">Uploading… {progress}%</p>
         </div>
       )}
 
       {error && (
-        <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+        <p
+          className="rounded-[var(--round-control)] border px-4 py-3 text-sm"
+          style={{
+            borderColor: "color-mix(in srgb, var(--danger) 30%, transparent)",
+            backgroundColor: "color-mix(in srgb, var(--danger) 8%, transparent)",
+            color: "var(--danger)",
+          }}
+        >
           {error}
         </p>
       )}
@@ -336,7 +345,8 @@ export function UploadForm() {
         <button
           type="submit"
           disabled={!file || busy}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-50 transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+          className="rounded-[var(--round-control)] px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
         >
           {phase === "uploading"
             ? "Uploading…"
@@ -346,7 +356,7 @@ export function UploadForm() {
         </button>
         <Link
           href="/dashboard"
-          className="text-sm text-zinc-500 underline-offset-4 hover:underline"
+          className="text-sm text-secondary underline-offset-4 hover:underline"
         >
           Cancel
         </Link>
