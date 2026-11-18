@@ -1,101 +1,100 @@
 @import "tailwindcss";
 
+/* Dark-only app: make the `dark:` variant key on a class so legacy utilities
+   resolve to their dark values during the brand migration. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
-  Frame design tokens — the cross-platform source of truth.
-
-  Raw values live here as semantic CSS variables so they can be ported verbatim
-  to a React Native / Expo theme later. `@theme inline` maps the core ones to
-  Tailwind utilities (bg-surface, text-ink, …); dark mode swaps the values.
-  Color is reserved for meaning — belt rank, review confidence, job status, and
-  one temporal "signal" accent — never decoration.
+  Frame brand tokens (v1 kit) — dark-first. Color is reserved for meaning: the
+  belt-rank accent (`--frame-accent` via `[data-belt]` on the signed-in shell),
+  fixed semantic status, and the logo red (logo only). Our semantic token names
+  map onto these so existing component utilities keep working.
 */
-
 :root {
-  /* Neutrals — cool slate on chalk */
-  --page: #f2f4f6;
-  --surface: #ffffff;
-  --surface-sunken: #ecf0f3;
-  --ink: #141a21;
-  --secondary: #596573;
-  --muted: #8a94a0;
-  --line: #e1e6eb;
-  --line-strong: #cbd2da;
+  color-scheme: dark;
 
-  /* Signal — the one temporal / interactive accent (playhead, focus, in-progress) */
-  --signal: #1667e0;
-  --signal-contrast: #ffffff;
+  --frame-bg: #0b0f17;
+  --frame-header: #0d141f;
+  --frame-surface: #111827;
+  --frame-surface-raised: #172231;
+  --frame-surface-hover: #1e2a3a;
+  --frame-border: #293545;
+  --frame-border-strong: #3b4b60;
+  --frame-text: #f6f3ee;
+  --frame-text-secondary: #a4adbd;
+  --frame-text-muted: #778496;
+  --frame-link: #89b4ff;
+  --frame-logo-red: #de3144;
+  --frame-success: #26bb91;
+  --frame-warning: #e8ac56;
+  --frame-danger: #ee6b73;
+  --frame-info: #89b4ff;
+  --frame-accent: #7ca7fa; /* unset default; belt overrides below */
+  --frame-on-accent: #0b0f17;
 
-  /* Confidence — honesty, not alarm (low is muted, never red) */
-  --confidence-high: #2e7d54;
-  --confidence-medium: #b07a1e;
-  --confidence-low: #6b7682;
+  /* Belt dot/marker colors (belt chips) */
+  --belt-white: #eceff4;
+  --belt-blue: #79a9ff;
+  --belt-purple: #b38af5;
+  --belt-brown: #d49a6b;
+  --belt-black: #ee6875;
 
-  /* Job status */
-  --status-uploaded: #6b7682;
-  --status-processing: #1667e0;
-  --status-completed: #2e7d54;
-  --status-failed: #c0392b;
+  /* Semantic app tokens mapped onto the brand kit */
+  --page: var(--frame-bg);
+  --surface: var(--frame-surface);
+  --surface-sunken: var(--frame-surface-raised);
+  --ink: var(--frame-text);
+  --secondary: var(--frame-text-secondary);
+  --muted: var(--frame-text-muted);
+  --line: var(--frame-border);
+  --line-strong: var(--frame-border-strong);
+  --signal: var(--frame-accent); /* belt-themed accent */
+  --signal-contrast: var(--frame-on-accent);
 
-  /* Semantic */
-  --success: #2e7d54;
-  --warning: #b07a1e;
-  --danger: #c0392b;
+  /* Confidence / status — fixed semantics, never belt-themed */
+  --confidence-high: var(--frame-success);
+  --confidence-medium: var(--frame-warning);
+  --confidence-low: var(--frame-text-muted);
+  --status-uploaded: var(--frame-text-muted);
+  --status-processing: var(--frame-info);
+  --status-completed: var(--frame-success);
+  --status-failed: var(--frame-danger);
+  --success: var(--frame-success);
+  --warning: var(--frame-warning);
+  --danger: var(--frame-danger);
 
-  /* Belt ranks — the sport's own color system */
-  --belt-white: #d9dee3;
-  --belt-blue: #2e5bd6;
-  --belt-purple: #6b3fb8;
-  --belt-brown: #7a4b2c;
-  --belt-black: #1a1e24;
-  --belt-black-bar: #c33a3a;
-
-  /* Radii — vary by role, never one value on everything */
-  --round-input: 6px;
+  /* Radii */
+  --round-input: 10px;
   --round-control: 10px;
   --round-surface: 14px;
+  --round-large: 20px;
   --round-chip: 999px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0d131a;
-    --surface: #141d26;
-    --surface-sunken: #0f171f;
-    --ink: #e7ecf1;
-    --secondary: #9aa7b4;
-    --muted: #68747f;
-    --line: #243040;
-    --line-strong: #32404f;
-
-    --signal: #4d94ff;
-    --signal-contrast: #0d131a;
-
-    --confidence-high: #4caf80;
-    --confidence-medium: #d6a24a;
-    --confidence-low: #8a94a0;
-
-    --status-uploaded: #8a94a0;
-    --status-processing: #4d94ff;
-    --status-completed: #4caf80;
-    --status-failed: #e2685a;
-
-    --success: #4caf80;
-    --warning: #d6a24a;
-    --danger: #e2685a;
-
-    --belt-white: #d9dee3;
-    --belt-blue: #4d7bea;
-    --belt-purple: #9166d6;
-    --belt-brown: #a06b45;
-    --belt-black: #1b1f27;
-    --belt-black-bar: #e2685a;
-  }
+/* Belt personalization — set data-belt on the authed shell, not globally. */
+[data-belt="white"] {
+  --frame-accent: var(--belt-white);
+}
+[data-belt="blue"] {
+  --frame-accent: var(--belt-blue);
+}
+[data-belt="purple"] {
+  --frame-accent: var(--belt-purple);
+}
+[data-belt="brown"] {
+  --frame-accent: var(--belt-brown);
+}
+[data-belt="black"] {
+  --frame-accent: var(--belt-black);
 }
 
 @theme inline {
   --color-page: var(--page);
+  --color-header: var(--frame-header);
   --color-surface: var(--surface);
   --color-surface-sunken: var(--surface-sunken);
+  --color-surface-raised: var(--frame-surface-raised);
+  --color-surface-hover: var(--frame-surface-hover);
   --color-ink: var(--ink);
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
@@ -103,11 +102,13 @@
   --color-line-strong: var(--line-strong);
   --color-signal: var(--signal);
   --color-signal-contrast: var(--signal-contrast);
+  --color-accent: var(--frame-accent);
+  --color-link: var(--frame-link);
 
-  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans:
-    var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", monospace;
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, monospace;
 }
 
 body {
@@ -116,8 +117,12 @@ body {
   font-family: var(--font-sans);
 }
 
-/* The one orchestrated motion: viewfinder brackets frame the video on load and
-   re-snap when you seek to a key moment. Off under reduced-motion. */
+.frame-focus-ring:focus-visible {
+  outline: 2px solid var(--frame-accent);
+  outline-offset: 3px;
+}
+
+/* Legacy bracket motif animation (removed in the report batch). */
 @keyframes bracket-reveal {
   from {
     opacity: 0;
@@ -128,7 +133,6 @@ body {
     transform: scale(1);
   }
 }
-
 .bracket-reveal {
   animation: bracket-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -136,5 +140,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bracket-reveal {
     animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
