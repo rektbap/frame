@@ -122,25 +122,7 @@ body {
   outline-offset: 3px;
 }
 
-/* Legacy bracket motif animation (removed in the report batch). */
-@keyframes bracket-reveal {
-  from {
-    opacity: 0;
-    transform: scale(0.55);
-  }
-  to {
-    opacity: 0.85;
-    transform: scale(1);
-  }
-}
-.bracket-reveal {
-  animation: bracket-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .bracket-reveal {
-    animation: none;
-  }
   *,
   *::before,
   *::after {

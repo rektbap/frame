@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@frame/core/constants";
@@ -34,19 +35,24 @@ type ReportView = {
 
 const SIGNED_URL_TTL = 60 * 60; // 1 hour
 
-function Label({ children }: { children: string }) {
+function SectionLabel({ children }: { children: string }) {
   return <p className="text-xs font-medium text-muted">{children}</p>;
 }
 
-function FocalCard({ label, children }: { label: string; children: string }) {
+function Eyebrow({ children }: { children: string }) {
   return (
-    <section className="rounded-[var(--round-surface)] border border-line bg-surface-sunken p-5">
-      <Label>{label}</Label>
-      <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
-        {children}
-      </p>
-    </section>
+    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+      {children}
+    </p>
   );
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export default async function VideoReportPage({
@@ -133,68 +139,89 @@ export default async function VideoReportPage({
   const goalLabel =
     ANALYSIS_GOAL_LABELS[video.analysis_goal] ?? video.analysis_goal;
 
+  const moments = insights.map((insight) => ({
+    ordinal: insight.ordinal,
+    timestamp: insight.timestamp,
+    seconds: timecodeToSeconds(insight.timestamp),
+  }));
+
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-8">
-      <header>
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-tight">
+    <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
+      <Link
+        href="/dashboard"
+        className="frame-focus-ring rounded-[var(--round-control)] text-sm font-medium underline-offset-4 hover:underline"
+        style={{ color: "var(--frame-link)" }}
+      >
+        ← Back to rolls
+      </Link>
+
+      <header className="mt-4">
+        <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
           {video.title}
         </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
           {video.belt_level && <BeltChip belt={video.belt_level} />}
           {giLabel && (
-            <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-sm text-secondary">
+            <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-secondary">
               {giLabel}
             </span>
           )}
-          <span className="text-sm text-secondary">{goalLabel}</span>
+          <span>{goalLabel}</span>
+          <span className="text-muted">·</span>
+          <span className="text-muted">{formatDate(video.created_at)}</span>
         </div>
       </header>
 
-      {videoUrl && (
-        <div className="mt-6">
-          <ReportPlayer
-            videoUrl={videoUrl}
-            moments={insights.map((insight) => ({
-              ordinal: insight.ordinal,
-              timestamp: insight.timestamp,
-              seconds: timecodeToSeconds(insight.timestamp),
-            }))}
-          />
-        </div>
-      )}
+      {report ? (
+        <>
+          <div className="mt-6 grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              {videoUrl ? (
+                <ReportPlayer videoUrl={videoUrl} moments={moments} />
+              ) : (
+                <div className="flex aspect-video items-center justify-center rounded-[var(--round-surface)] border border-line bg-black text-sm text-muted">
+                  Video unavailable.
+                </div>
+              )}
+            </div>
 
-      {!report ? (
-        <div className="mt-8 rounded-[var(--round-surface)] border border-dashed border-line p-8 text-center text-sm text-secondary">
-          This roll doesn&apos;t have a completed analysis yet.
-        </div>
-      ) : (
-        <div className="mt-8 flex flex-col gap-8">
-          <section>
-            <Label>Summary</Label>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink">
-              {report.summary}
-            </p>
-            {report.athlete_profile_assumption && (
-              <p className="mt-2 text-sm italic leading-relaxed text-muted">
-                {report.athlete_profile_assumption}
-              </p>
-            )}
-          </section>
+            <div className="flex flex-col gap-6 lg:col-span-5">
+              <section>
+                <SectionLabel>Summary</SectionLabel>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink">
+                  {report.summary}
+                </p>
+                {report.athlete_profile_assumption && (
+                  <p className="mt-2 text-sm italic leading-relaxed text-muted">
+                    {report.athlete_profile_assumption}
+                  </p>
+                )}
+              </section>
 
-          <section>
-            <Label>Overall pattern</Label>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink">
-              {report.overall_pattern}
-            </p>
-          </section>
+              <section>
+                <SectionLabel>Overall pattern</SectionLabel>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink">
+                  {report.overall_pattern}
+                </p>
+              </section>
 
-          <FocalCard label="Priority focus">{report.priority_focus}</FocalCard>
+              <section
+                className="rounded-[var(--round-large)] bg-surface-raised p-5"
+                style={{ border: "1px solid var(--frame-accent)" }}
+              >
+                <Eyebrow>Priority focus</Eyebrow>
+                <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
+                  {report.priority_focus}
+                </p>
+              </section>
+            </div>
+          </div>
 
-          <section>
-            <h2 className="font-display text-lg font-semibold tracking-tight">
+          <section className="mt-10">
+            <h2 className="text-lg font-semibold tracking-tight text-ink">
               Key moments
             </h2>
-            <div className="mt-3 flex flex-col gap-4">
+            <div className="mt-4 flex flex-col gap-4">
               {insights.map((insight) => (
                 <InsightCard
                   key={insight.ordinal}
@@ -205,13 +232,16 @@ export default async function VideoReportPage({
             </div>
           </section>
 
-          <FocalCard label="Next training focus">
-            {report.next_training_focus}
-          </FocalCard>
+          <section className="mt-8 rounded-[var(--round-large)] border border-line bg-surface-raised p-5">
+            <Eyebrow>Next session</Eyebrow>
+            <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
+              {report.next_training_focus}
+            </p>
+          </section>
 
           {report.caveats && report.caveats.length > 0 && (
-            <section>
-              <Label>Caveats</Label>
+            <section className="mt-8">
+              <SectionLabel>Caveats</SectionLabel>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {report.caveats.map((caveat, i) => (
                   <li
@@ -225,6 +255,26 @@ export default async function VideoReportPage({
               </ul>
             </section>
           )}
+        </>
+      ) : (
+        <div className="mt-6 grid gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            {videoUrl && (
+              <div className="overflow-hidden rounded-[var(--round-surface)] border border-line bg-black">
+                <video
+                  controls
+                  preload="metadata"
+                  src={videoUrl}
+                  className="aspect-video w-full"
+                />
+              </div>
+            )}
+          </div>
+          <div className="lg:col-span-5">
+            <div className="rounded-[var(--round-surface)] border border-dashed border-line p-8 text-center text-sm text-secondary">
+              This roll doesn&apos;t have a completed analysis yet.
+            </div>
+          </div>
         </div>
       )}
 

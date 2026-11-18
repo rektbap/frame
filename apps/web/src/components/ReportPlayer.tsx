@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BracketCorners } from "@/components/BracketCorners";
 import { secondsToTimecode } from "@frame/core/format";
 
 type Moment = { ordinal: number; timestamp: string; seconds: number };
 
 // The video + an interactive round timeline. Markers sit at each key moment;
 // tapping a marker (or a moment's timecode elsewhere, via a "frame:seek" event)
-// seeks the player. The playhead stays synced to the video.
+// seeks the player. Only the active marker takes the belt accent.
 export function ReportPlayer({
   videoUrl,
   moments,
@@ -19,10 +18,8 @@ export function ReportPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
-  const [pulse, setPulse] = useState(0);
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
 
-  // Before metadata loads, scale the timeline to the last moment (+ headroom).
   const fallback = Math.max(...moments.map((m) => m.seconds), 1) * 1.12;
   const scale = duration > 0 ? duration : fallback;
   const pct = (s: number) =>
@@ -46,7 +43,6 @@ export function ReportPlayer({
     v.currentTime = Math.max(0, seconds);
     void v.play().catch(() => {});
     v.scrollIntoView({ behavior: "smooth", block: "center" });
-    setPulse((p) => p + 1);
   }
 
   useEffect(() => {
@@ -60,8 +56,7 @@ export function ReportPlayer({
   }, []);
 
   // Best-effort: grab a freeze-frame for each moment from an off-screen video.
-  // If CORS taints the canvas (or anything fails), the strip falls back to
-  // frameless cells.
+  // If CORS taints the canvas (or anything fails), cells stay frameless.
   useEffect(() => {
     if (moments.length === 0) return;
     let cancelled = false;
@@ -119,7 +114,7 @@ export function ReportPlayer({
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-[var(--round-surface)] border border-line bg-black">
+      <div className="overflow-hidden rounded-[var(--round-surface)] border border-line bg-black">
         <video
           ref={videoRef}
           controls
@@ -129,7 +124,6 @@ export function ReportPlayer({
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
           onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         />
-        <BracketCorners key={pulse} animate />
       </div>
 
       {moments.length > 0 && (
@@ -142,7 +136,7 @@ export function ReportPlayer({
                 const r = e.currentTarget.getBoundingClientRect();
                 seek(((e.clientX - r.left) / r.width) * scale);
               }}
-              className="absolute inset-x-0 top-1/2 h-1.5 w-full -translate-y-1/2 rounded-[var(--round-chip)] bg-surface-sunken"
+              className="absolute inset-x-0 top-1/2 h-1.5 w-full -translate-y-1/2 rounded-[var(--round-chip)] bg-surface-raised"
             />
             <div
               className="pointer-events-none absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-[var(--round-chip)]"
@@ -154,14 +148,17 @@ export function ReportPlayer({
                 <button
                   key={m.ordinal}
                   type="button"
+                  aria-label={`Seek to moment ${m.ordinal} at ${m.timestamp}`}
                   title={`${m.timestamp} · moment ${m.ordinal}`}
                   onClick={() => seek(m.seconds)}
-                  className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-all hover:scale-125 ${
+                  className={`frame-focus-ring absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-all hover:scale-125 ${
                     isActive ? "h-4 w-4" : "h-3.5 w-3.5"
                   }`}
                   style={{
                     left: pct(m.seconds),
-                    backgroundColor: "var(--signal)",
+                    backgroundColor: isActive
+                      ? "var(--signal)"
+                      : "var(--line-strong)",
                     boxShadow: isActive
                       ? "0 0 0 4px color-mix(in srgb, var(--signal) 28%, transparent)"
                       : undefined,
@@ -174,7 +171,7 @@ export function ReportPlayer({
               style={{ left: pct(current), backgroundColor: "var(--ink)" }}
             />
           </div>
-          <div className="mt-1.5 flex justify-between font-mono text-xs text-muted">
+          <div className="mt-1.5 flex justify-between font-mono text-xs tabular-nums text-muted">
             <span>{secondsToTimecode(current)}</span>
             <span>{secondsToTimecode(scale)}</span>
           </div>
@@ -187,8 +184,9 @@ export function ReportPlayer({
                 <button
                   key={m.ordinal}
                   type="button"
+                  aria-label={`Jump to moment ${m.ordinal} at ${m.timestamp}`}
                   onClick={() => seek(m.seconds)}
-                  className="relative aspect-video overflow-hidden rounded-[var(--round-control)] border bg-black text-left transition-transform hover:-translate-y-0.5"
+                  className="frame-focus-ring relative aspect-video overflow-hidden rounded-[var(--round-control)] border bg-black text-left transition-transform hover:-translate-y-0.5"
                   style={{
                     borderColor: isActive ? "var(--signal)" : "var(--line)",
                   }}
@@ -200,10 +198,10 @@ export function ReportPlayer({
                       style={{ backgroundImage: `url(${thumb})` }}
                     />
                   )}
-                  <span className="absolute left-1.5 top-1.5 font-mono text-[10px] text-white/80">
+                  <span className="absolute left-1.5 top-1.5 font-mono text-[10px] tabular-nums text-white/80">
                     {String(m.ordinal).padStart(2, "0")}
                   </span>
-                  <span className="absolute bottom-1.5 left-1.5 font-mono text-[11px] font-medium text-white">
+                  <span className="absolute bottom-1.5 left-1.5 font-mono text-[11px] font-medium tabular-nums text-white">
                     {m.timestamp}
                   </span>
                 </button>
