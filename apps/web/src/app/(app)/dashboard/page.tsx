@@ -4,6 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
 import type { VideoRow } from "@frame/core/types";
 
+const ACCENT_CTA =
+  "frame-focus-ring inline-flex w-fit items-center rounded-[var(--round-control)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90";
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const {
@@ -20,19 +23,27 @@ export default async function DashboardPage() {
     )
     .order("created_at", { ascending: false });
 
-  // No generated DB types yet — shape the embedded result explicitly.
   const videos = (data ?? []) as unknown as VideoRow[];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-bold tracking-tight">
-          Your rolls
-        </h1>
+    <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+            Your rolls
+          </h1>
+          <p className="mt-1 text-sm text-secondary">
+            Upload a sparring clip and review the moments that changed the
+            round.
+          </p>
+        </div>
         <Link
           href="/upload"
-          className="rounded-[var(--round-control)] px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90"
-          style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
+          className={ACCENT_CTA}
+          style={{
+            backgroundColor: "var(--frame-accent)",
+            color: "var(--frame-on-accent)",
+          }}
         >
           Upload a roll
         </Link>
@@ -52,18 +63,21 @@ export default async function DashboardPage() {
       )}
 
       {!error && videos.length === 0 && (
-        <div className="mt-10 rounded-[var(--round-surface)] border border-dashed border-line p-10 text-center">
-          <h2 className="font-display text-base font-semibold tracking-tight">
-            No rolls yet
+        <div className="mx-auto mt-10 max-w-[680px] rounded-[var(--round-large)] border border-line bg-surface p-10 text-center">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">
+            Your first roll starts here
           </h2>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-secondary">
-            Upload your first sparring video to get a roll review with the key
-            moments and one training focus.
+          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-secondary">
+            Upload a sparring video to get a roll review — the key moments, the
+            likely cause, and one clear training focus.
           </p>
           <Link
             href="/upload"
-            className="mt-5 inline-block rounded-[var(--round-control)] px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90"
-            style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
+            className={`${ACCENT_CTA} mt-6`}
+            style={{
+              backgroundColor: "var(--frame-accent)",
+              color: "var(--frame-on-accent)",
+            }}
           >
             Upload a roll
           </Link>

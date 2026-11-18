@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { FrameMark } from "@/components/brand/FrameMark";
 import {
   requestPasswordReset,
   type ResetRequestState,
 } from "@/lib/auth/actions";
+
+const inputClass =
+  "frame-focus-ring rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
 
 export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
   const [state, formAction, pending] = useActionState<
@@ -15,55 +19,71 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16">
-      <Link href="/" className="mb-8 text-lg font-semibold tracking-tight">
-        Frame
+      <Link
+        href="/"
+        aria-label="Frame home"
+        className="frame-focus-ring mb-8 w-fit rounded-[var(--round-control)]"
+      >
+        <FrameMark className="h-7 w-auto" />
       </Link>
-      <h1 className="mb-2 text-2xl font-semibold tracking-tight">
+      <h1 className="mb-2 text-2xl font-semibold tracking-tight text-ink">
         Reset your password
       </h1>
 
       {state.sent ? (
         <div className="mt-2">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm leading-relaxed text-secondary">
             If an account exists for that email, we&apos;ve sent a link to reset
             your password. Check your inbox — and your spam folder.
           </p>
           <Link
             href="/login"
-            className="mt-6 inline-block text-sm font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-50"
+            className="mt-6 inline-block text-sm font-medium underline-offset-4 hover:underline"
+            style={{ color: "var(--frame-link)" }}
           >
             Back to log in
           </Link>
         </div>
       ) : (
         <>
-          <p className="mb-6 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mb-6 text-sm leading-relaxed text-secondary">
             Enter your email and we&apos;ll send you a link to set a new
             password.
           </p>
 
           {notice && (
-            <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+            <p
+              className="mb-4 rounded-[var(--round-control)] border px-3 py-2 text-sm"
+              style={{
+                borderColor:
+                  "color-mix(in srgb, var(--warning) 35%, transparent)",
+                backgroundColor:
+                  "color-mix(in srgb, var(--warning) 10%, transparent)",
+                color: "var(--warning)",
+              }}
+            >
               {notice}
             </p>
           )}
 
           <form action={formAction} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                Email
-              </span>
+              <span className="font-medium text-secondary">Email</span>
               <input
                 name="email"
                 type="email"
                 autoComplete="email"
                 required
-                className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+                className={inputClass}
               />
             </label>
 
             {state.error && (
-              <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              <p
+                className="text-sm"
+                style={{ color: "var(--danger)" }}
+                role="alert"
+              >
                 {state.error}
               </p>
             )}
@@ -71,17 +91,22 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
             <button
               type="submit"
               disabled={pending}
-              className="mt-2 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-50 transition-colors hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              className="frame-focus-ring mt-2 rounded-[var(--round-control)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--frame-accent)",
+                color: "var(--frame-on-accent)",
+              }}
             >
               {pending ? "Sending…" : "Send reset link"}
             </button>
           </form>
 
-          <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-6 text-sm text-secondary">
             Remembered it?{" "}
             <Link
               href="/login"
-              className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-50"
+              className="font-medium underline-offset-4 hover:underline"
+              style={{ color: "var(--frame-link)" }}
             >
               Log in
             </Link>

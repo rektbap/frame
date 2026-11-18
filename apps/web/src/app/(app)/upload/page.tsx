@@ -19,13 +19,13 @@ export default async function UploadPage() {
   const belt = (profile?.belt_level as string | null | undefined) ?? null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-6 py-8">
-      <h1 className="font-display text-2xl font-bold tracking-tight">
+    <div className="mx-auto w-full max-w-2xl px-6 py-8 sm:px-8">
+      <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
         Upload a roll
       </h1>
-      <p className="mt-2 text-sm text-secondary">
-        Upload a short sparring clip. Keep it under the size limit — a single
-        round or a few key exchanges works best.
+      <p className="mt-2 text-sm leading-relaxed text-secondary">
+        Upload a short sparring clip — a single round or a few key exchanges
+        works best. Your videos are private to your account.
       </p>
 
       <UploadForm initialBelt={belt} />

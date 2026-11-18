@@ -22,20 +22,21 @@ export default async function SettingsPage() {
   const belt = (profile?.belt_level as string | null | undefined) ?? null;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-6 py-8">
-      <h1 className="font-display text-2xl font-bold tracking-tight">
+    <div className="mx-auto w-full max-w-2xl px-6 py-8 sm:px-8">
+      <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
         Settings
       </h1>
 
       <section className="mt-8">
-        <p className="text-xs font-medium text-muted">Account</p>
-        <p className="mt-2 text-sm text-ink">{email}</p>
+        <h2 className="text-sm font-semibold text-ink">Account</h2>
+        <p className="mt-2 text-sm text-secondary">{email}</p>
       </section>
 
       <section className="mt-8">
-        <p className="text-xs font-medium text-muted">Profile</p>
-        <p className="mb-3 mt-1 text-sm text-secondary">
-          Your belt level is passed to the model as context for roll reviews.
+        <h2 className="text-sm font-semibold text-ink">Belt rank</h2>
+        <p className="mb-3 mt-1 text-sm leading-relaxed text-secondary">
+          Sets your interface accent and gives the model context for reviews. It
+          never changes the logo or the analysis itself.
         </p>
         <SettingsForm initialBelt={belt} />
       </section>

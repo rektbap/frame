@@ -29,7 +29,7 @@ const STARTING_POSITIONS = BJJ_POSITIONS.filter(
 type Phase = "idle" | "uploading" | "saving" | "error";
 
 const SELECT_CLASS =
-  "rounded-[var(--round-input)] border border-line bg-transparent px-3 py-2 text-sm text-ink outline-none focus:border-line-strong";
+  "frame-focus-ring min-h-[44px] rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
 
 function extOf(file: File): string {
   const fromName = file.name.split(".").pop();
@@ -180,9 +180,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             setDragging(false);
             pickFile(e.dataTransfer.files?.[0]);
           }}
-          className={`flex w-full flex-col items-center justify-center gap-1 rounded-[var(--round-surface)] border-2 border-dashed px-6 py-12 text-center transition-colors ${
+          className={`frame-focus-ring flex min-h-[180px] w-full flex-col items-center justify-center gap-1 rounded-[var(--round-surface)] border-2 border-dashed px-6 py-12 text-center transition-colors sm:min-h-[220px] ${
             dragging
-              ? "border-secondary bg-surface-sunken"
+              ? "border-accent bg-surface-raised"
               : "border-line hover:border-line-strong"
           }`}
         >
@@ -347,8 +347,11 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
         <button
           type="submit"
           disabled={!file || busy}
-          className="rounded-[var(--round-control)] px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
+          className="frame-focus-ring rounded-[var(--round-control)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          style={{
+            backgroundColor: "var(--frame-accent)",
+            color: "var(--frame-on-accent)",
+          }}
         >
           {phase === "uploading"
             ? "Uploading…"

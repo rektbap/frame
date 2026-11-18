@@ -51,6 +51,31 @@ function formatDate(iso: string): string {
   });
 }
 
+function PosterPlaceholder() {
+  return (
+    <div className="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-[10px] border border-line bg-surface-raised sm:w-[152px]">
+      <span
+        className="absolute inset-0 flex items-center justify-center"
+        style={{ color: "var(--muted)" }}
+        aria-hidden="true"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <rect
+            x="3"
+            y="5"
+            width="18"
+            height="14"
+            rx="2"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path d="M10 9.5l4.5 2.5L10 14.5z" fill="currentColor" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
 export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }) {
   const [rows, setRows] = useState<Row[]>(() => initialVideos.map(toRow));
 
@@ -112,61 +137,76 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
   }
 
   return (
-    <ul className="mt-8 flex flex-col gap-3">
+    <ul className="mt-6 flex flex-col gap-3">
       {rows.map((row) => (
         <li
           key={row.id}
-          className="rounded-[var(--round-surface)] border border-line bg-surface p-4"
+          className="rounded-[var(--round-surface)] border border-line bg-surface p-3 sm:p-4"
         >
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="truncate font-medium text-ink">{row.title}</p>
-              <p className="mt-1 text-sm text-secondary">
-                {ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal} ·{" "}
-                {formatDate(row.createdAt)}
-              </p>
+          <div className="flex gap-3 sm:gap-4">
+            <PosterPlaceholder />
+
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink">{row.title}</p>
+                  <p className="mt-0.5 text-sm text-secondary">
+                    {ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal}{" "}
+                    · {formatDate(row.createdAt)}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <StatusBadge status={row.status} />
+                </div>
+              </div>
+
               {row.status === "processing" && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="text-sm text-muted">
                   Analyzing — this can take a little while.
                 </p>
               )}
               {row.status === "failed" && row.errorMessage && (
-                <p className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
+                <p className="text-sm" style={{ color: "var(--danger)" }}>
                   {row.errorMessage}
                 </p>
               )}
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <StatusBadge status={row.status} />
-              {row.status === "completed" && (
-                <Link
-                  href={`/videos/${row.id}`}
-                  className="text-sm font-medium underline-offset-4 hover:underline"
-                  style={{ color: "var(--signal)" }}
-                >
-                  View report
-                </Link>
-              )}
-              {row.status === "uploaded" && (
-                <button
-                  type="button"
-                  disabled={row.busy}
-                  onClick={() => analyze(row.id)}
-                  className="rounded-[var(--round-control)] px-3 py-1.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{ backgroundColor: "var(--ink)", color: "var(--page)" }}
-                >
-                  {row.busy ? "Starting…" : "Analyze"}
-                </button>
-              )}
-              {row.status === "failed" && (
-                <button
-                  type="button"
-                  disabled={row.busy}
-                  onClick={() => analyze(row.id)}
-                  className="rounded-[var(--round-control)] border border-line-strong px-2.5 py-1 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
-                >
-                  {row.busy ? "Starting…" : "Retry"}
-                </button>
+
+              {row.status !== "processing" && (
+                <div className="mt-auto flex items-center gap-3 pt-1">
+                  {row.status === "completed" && (
+                    <Link
+                      href={`/videos/${row.id}`}
+                      className="frame-focus-ring inline-flex min-h-[36px] items-center text-sm font-medium underline-offset-4 hover:underline"
+                      style={{ color: "var(--frame-link)" }}
+                    >
+                      View report
+                    </Link>
+                  )}
+                  {row.status === "uploaded" && (
+                    <button
+                      type="button"
+                      disabled={row.busy}
+                      onClick={() => analyze(row.id)}
+                      className="frame-focus-ring min-h-[36px] rounded-[var(--round-control)] px-3 py-1.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                      style={{
+                        backgroundColor: "var(--frame-accent)",
+                        color: "var(--frame-on-accent)",
+                      }}
+                    >
+                      {row.busy ? "Starting…" : "Analyze"}
+                    </button>
+                  )}
+                  {row.status === "failed" && (
+                    <button
+                      type="button"
+                      disabled={row.busy}
+                      onClick={() => analyze(row.id)}
+                      className="frame-focus-ring min-h-[36px] rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
+                    >
+                      {row.busy ? "Starting…" : "Retry analysis"}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           </div>
