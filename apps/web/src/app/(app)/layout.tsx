@@ -24,10 +24,9 @@ export default async function AppLayout({
   }
 
   return (
-    <div
-      data-belt={belt ?? undefined}
-      className="flex min-h-full flex-1 flex-col"
-    >
+    // Always render data-belt (empty = default accent) so the Settings screen
+    // can update the accent live in one click without a reload.
+    <div data-belt={belt ?? ""} className="flex min-h-full flex-1 flex-col">
       <AppNav />
       <main className="flex-1">{children}</main>
     </div>

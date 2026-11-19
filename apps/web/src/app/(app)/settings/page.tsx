@@ -41,7 +41,6 @@ export default async function SettingsPage() {
           <h2 className="text-sm font-semibold text-ink">Belt rank</h2>
           <p className="mb-4 mt-1 text-sm leading-relaxed text-secondary">
             Sets your interface accent and gives the model context for reviews.
-            It never changes the logo or the analysis itself.
           </p>
           <SettingsForm initialBelt={belt} />
         </section>
