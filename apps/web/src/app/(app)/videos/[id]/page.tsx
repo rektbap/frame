@@ -232,9 +232,20 @@ export default async function VideoReportPage({
             </div>
           </section>
 
-          <section className="mt-8 rounded-[var(--round-large)] border border-line bg-surface-raised p-5">
-            <Eyebrow>Next session</Eyebrow>
-            <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
+          <section
+            className="mt-8 rounded-[var(--round-large)] border border-line bg-surface-raised p-5 sm:p-6"
+            style={{
+              borderLeftWidth: "3px",
+              borderLeftColor: "var(--frame-accent)",
+            }}
+          >
+            <p
+              className="text-[11px] font-semibold uppercase tracking-wider"
+              style={{ color: "var(--frame-accent)" }}
+            >
+              Next session · training focus
+            </p>
+            <p className="mt-2 text-base font-medium leading-relaxed text-ink">
               {report.next_training_focus}
             </p>
           </section>
