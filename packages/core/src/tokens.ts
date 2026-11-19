@@ -1,112 +1,132 @@
-// Frame design tokens — raw values, exposed for cross-platform consumption.
+// Frame design tokens — brand kit v2 (dark-first). Raw values for cross-platform use.
 //
-// The web app renders from the semantic CSS variables in
-// apps/web/src/app/globals.css (and swaps them for dark mode via a
-// prefers-color-scheme media query). React Native / Expo has no CSS pipeline,
-// so this module mirrors the SAME raw values as a plain TypeScript object that a
-// native theme can read directly.
+// Canonical source: docs/brand-kit/frame-tokens.json (mirrored by the CSS
+// variables in apps/web/src/app/globals.css). The web renders from those CSS
+// variables; React Native / Expo has no CSS pipeline, so this module exposes the
+// SAME values as a typed object a native theme can read directly. Keep it in
+// sync with frame-tokens.json — same keys, same hex values.
 //
-// Source of truth note: globals.css remains the web's source of truth; this
-// file must be kept in sync with it — same semantic keys, same hex values.
-// Color is reserved for meaning (belt rank, review confidence, job status, and
-// one temporal "signal" accent), never decoration.
+// v2 is a dark-only app. Color is reserved for meaning: a belt-rank accent
+// (`--frame-accent`, chosen by the signed-in user's belt), fixed semantic status,
+// and the logo red (logo only). Marketing/auth surfaces use a fixed brand purple.
 
-export const colorsLight = {
-  // Neutrals — cool slate on chalk
-  page: "#f2f4f6",
-  surface: "#ffffff",
-  surfaceSunken: "#ecf0f3",
-  ink: "#141a21",
-  secondary: "#596573",
-  muted: "#8a94a0",
-  line: "#e1e6eb",
-  lineStrong: "#cbd2da",
-
-  // Signal — the one temporal / interactive accent
-  signal: "#1667e0",
-  signalContrast: "#ffffff",
-
-  // Confidence — honesty, not alarm (low is muted, never red)
-  confidenceHigh: "#2e7d54",
-  confidenceMedium: "#b07a1e",
-  confidenceLow: "#6b7682",
-
-  // Job status
-  statusUploaded: "#6b7682",
-  statusProcessing: "#1667e0",
-  statusCompleted: "#2e7d54",
-  statusFailed: "#c0392b",
-
-  // Semantic
-  success: "#2e7d54",
-  warning: "#b07a1e",
-  danger: "#c0392b",
-
-  // Belt ranks — the sport's own color system
-  beltWhite: "#d9dee3",
-  beltBlue: "#2e5bd6",
-  beltPurple: "#6b3fb8",
-  beltBrown: "#7a4b2c",
-  beltBlack: "#1a1e24",
-  beltBlackBar: "#c33a3a",
+// Neutrals / brand surfaces (dark-first).
+export const brand = {
+  canvas: "#0B0F17",
+  header: "#0D141F",
+  surface: "#111827",
+  surfaceRaised: "#172231",
+  surfaceHover: "#1E2A3A",
+  border: "#293545",
+  borderStrong: "#3B4B60",
+  text: "#F6F3EE",
+  textSecondary: "#A4ADBD",
+  textMuted: "#778496",
+  link: "#89B4FF",
+  logoRed: "#DE3144",
 } as const;
 
-export const colorsDark: Record<ColorToken, string> = {
-  page: "#0d131a",
-  surface: "#141d26",
-  surfaceSunken: "#0f171f",
-  ink: "#e7ecf1",
-  secondary: "#9aa7b4",
-  muted: "#68747f",
-  line: "#243040",
-  lineStrong: "#32404f",
+// Marketing / public surfaces (landing, auth) — fixed brand purple accent,
+// independent of any belt.
+export const marketing = {
+  purple: "#8B5CF6",
+  purpleHover: "#A78BFA",
+  purpleGlow: "#B794F6",
+} as const;
 
-  signal: "#4d94ff",
-  signalContrast: "#0d131a",
+// Fixed semantic colors — never belt-themed.
+export const semantic = {
+  success: "#26BB91",
+  warning: "#E8AC56",
+  danger: "#EE6B73",
+  info: "#89B4FF",
+} as const;
 
-  confidenceHigh: "#4caf80",
-  confidenceMedium: "#d6a24a",
-  confidenceLow: "#8a94a0",
+export type Belt = "white" | "blue" | "purple" | "brown" | "black";
 
-  statusUploaded: "#8a94a0",
-  statusProcessing: "#4d94ff",
-  statusCompleted: "#4caf80",
-  statusFailed: "#e2685a",
-
-  success: "#4caf80",
-  warning: "#d6a24a",
-  danger: "#e2685a",
-
-  beltWhite: "#d9dee3",
-  beltBlue: "#4d7bea",
-  beltPurple: "#9166d6",
-  beltBrown: "#a06b45",
-  beltBlack: "#1b1f27",
-  beltBlackBar: "#e2685a",
+// Per-belt accent and the legible on-accent text color. `unset` is the default
+// before a belt is known. In the web, the signed-in shell sets `data-belt` and
+// `--frame-accent` resolves accordingly; a native theme picks the accent from
+// the user's belt the same way. Marketing surfaces use `marketing.purple`.
+export const belts: Record<
+  Belt | "unset",
+  { accent: string; accentText: string }
+> = {
+  unset: { accent: "#7CA7FA", accentText: "#0B0F17" },
+  white: { accent: "#ECEFF4", accentText: "#0B0F17" },
+  blue: { accent: "#79A9FF", accentText: "#0B0F17" },
+  purple: { accent: "#B38AF5", accentText: "#0B0F17" },
+  brown: { accent: "#D49A6B", accentText: "#0B0F17" },
+  black: { accent: "#EE6875", accentText: "#0B0F17" },
 };
 
-export type ColorToken = keyof typeof colorsLight;
-export type ColorScheme = "light" | "dark";
+// Job status — fixed semantics mapped onto the brand kit (matches globals.css).
+export const status = {
+  uploaded: brand.textMuted,
+  processing: semantic.info,
+  completed: semantic.success,
+  failed: semantic.danger,
+} as const;
 
-export const colors: Record<ColorScheme, Record<ColorToken, string>> = {
-  light: colorsLight,
-  dark: colorsDark,
-};
+// Review confidence — honesty, not alarm (low is muted, never red).
+export const confidence = {
+  high: semantic.success,
+  medium: semantic.warning,
+  low: brand.textMuted,
+} as const;
 
-// Corner radii in points/px — vary by role, never one value on everything.
+// Corner radii in points/px — vary by role.
 export const radii = {
-  input: 6,
   control: 10,
-  surface: 14,
-  chip: 999,
+  card: 14,
+  large: 20,
+  pill: 999,
 } as const;
 
-// Font family names. The web maps these to next/font via CSS variables; a
-// native theme loads the same families (Archivo, IBM Plex) directly.
-export const fonts = {
-  display: "Archivo",
-  sans: "IBM Plex Sans",
-  mono: "IBM Plex Mono",
+// 4-based spacing scale (dp/px).
+export const space = [4, 8, 12, 16, 24, 32, 40, 48, 64, 80] as const;
+
+export const typography = {
+  family: "Inter",
+  mono: "ui-monospace, SFMono-Regular, monospace",
+  // Font size / line-height pairs in px.
+  sizes: {
+    display: { size: 40, lineHeight: 48 },
+    h1: { size: 32, lineHeight: 40 },
+    h2: { size: 24, lineHeight: 32 },
+    h3: { size: 18, lineHeight: 26 },
+    body: { size: 16, lineHeight: 24 },
+    compact: { size: 14, lineHeight: 20 },
+    caption: { size: 12, lineHeight: 16 },
+  },
 } as const;
 
-export const tokens = { colors, radii, fonts } as const;
+export const shadow = {
+  raised: "0 12px 30px rgba(0,0,0,.20)",
+} as const;
+
+export const motion = {
+  quickMs: 120,
+  normalMs: 180,
+} as const;
+
+export const breakpoints = {
+  mobileMax: 639,
+  tabletMin: 640,
+  desktopMin: 1024,
+} as const;
+
+export const tokens = {
+  brand,
+  marketing,
+  semantic,
+  belts,
+  status,
+  confidence,
+  radii,
+  space,
+  typography,
+  shadow,
+  motion,
+  breakpoints,
+} as const;
