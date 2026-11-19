@@ -3,6 +3,7 @@ import { Link } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "@/auth/AuthProvider";
 import { useBelt, useTheme } from "@/theme/ThemeProvider";
 import { textStyle, type BeltSelection } from "@/theme/theme";
 
@@ -15,6 +16,7 @@ function beltLabel(belt: BeltSelection): string {
 export default function HomeScreen() {
   const theme = useTheme();
   const { belt, setBelt } = useBelt();
+  const { user, signOut } = useAuth();
   const insets = useSafeAreaInsets();
   const c = theme.colors;
 
@@ -61,8 +63,8 @@ export default function HomeScreen() {
           Accent follows your belt
         </Text>
         <Text style={[textStyle("compact"), { color: c.textMuted }]}>
-          The accent is read from the shared belt map. Auth sets it later; for
-          now, tap a rank.
+          The accent is read from the shared belt map. Reading it from your
+          profile is Phase 4; for now, tap a rank.
         </Text>
 
         <View
@@ -120,8 +122,25 @@ export default function HomeScreen() {
         </Pressable>
       </Link>
 
+      {/* Temporary sign-out — the real Settings screen is Phase 7. */}
+      <Pressable
+        onPress={() => void signOut()}
+        accessibilityRole="button"
+        style={{
+          borderWidth: 1,
+          borderColor: c.border,
+          borderRadius: theme.radii.control,
+          paddingVertical: theme.space[3],
+          alignItems: "center",
+        }}
+      >
+        <Text style={[textStyle("body", "semibold"), { color: c.textSecondary }]}>
+          Sign out
+        </Text>
+      </Pressable>
+
       <Text style={[textStyle("caption"), { color: c.textMuted }]}>
-        Phase 2 scaffold — themed shell, no features yet.
+        {user?.email ? `Signed in as ${user.email}` : "Signed in."}
       </Text>
     </ScrollView>
   );
