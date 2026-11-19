@@ -1,0 +1,96 @@
+{
+  "brand": {
+    "canvas": "#0B0F17",
+    "header": "#0D141F",
+    "surface": "#111827",
+    "surfaceRaised": "#172231",
+    "surfaceHover": "#1E2A3A",
+    "border": "#293545",
+    "borderStrong": "#3B4B60",
+    "text": "#F6F3EE",
+    "textSecondary": "#A4ADBD",
+    "textMuted": "#778496",
+    "link": "#89B4FF",
+    "logoRed": "#DE3144"
+  },
+  "semantic": {
+    "success": "#26BB91",
+    "warning": "#E8AC56",
+    "danger": "#EE6B73",
+    "info": "#89B4FF"
+  },
+  "belts": {
+    "unset": {
+      "accent": "#7CA7FA",
+      "accentText": "#0B0F17"
+    },
+    "white": {
+      "accent": "#ECEFF4",
+      "accentText": "#0B0F17"
+    },
+    "blue": {
+      "accent": "#79A9FF",
+      "accentText": "#0B0F17"
+    },
+    "purple": {
+      "accent": "#B38AF5",
+      "accentText": "#0B0F17"
+    },
+    "brown": {
+      "accent": "#D49A6B",
+      "accentText": "#0B0F17"
+    },
+    "black": {
+      "accent": "#EE6875",
+      "accentText": "#0B0F17"
+    }
+  },
+  "typography": {
+    "family": "Inter, system-ui, sans-serif",
+    "mono": "ui-monospace, SFMono-Regular, monospace",
+    "sizes": {
+      "display": "40/48",
+      "h1": "32/40",
+      "h2": "24/32",
+      "h3": "18/26",
+      "body": "16/24",
+      "compact": "14/20",
+      "caption": "12/16"
+    }
+  },
+  "space": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    40,
+    48,
+    64,
+    80
+  ],
+  "radii": {
+    "control": 10,
+    "card": 14,
+    "large": 20,
+    "pill": 999
+  },
+  "shadow": {
+    "raised": "0 12px 30px rgba(0,0,0,.20)"
+  },
+  "breakpoints": {
+    "mobileMax": 639,
+    "tabletMin": 640,
+    "desktopMin": 1024
+  },
+  "maxWidth": {
+    "app": 1240,
+    "content": 1100
+  },
+  "motion": {
+    "quickMs": 120,
+    "normalMs": 180,
+    "reducedMotion": "respect prefers-reduced-motion"
+  }
+}

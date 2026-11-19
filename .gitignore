@@ -48,3 +48,6 @@ next-env.d.ts
 .claude/
 /Baptiste_Iafrate_-_Head_of_Product.pdf
 /Baptiste_Iafrate_-_Senior_Product_Manager.pdf
+
+# brand kit v2 — raw source (heavy previews/source art); distilled specs live in docs/brand-kit/
+/frame-brand-kit-v2/

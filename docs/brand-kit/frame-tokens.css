@@ -1,0 +1,36 @@
+/* Frame design tokens v1 — import once in global stylesheet. */
+:root {
+  --frame-bg: #0B0F17;
+  --frame-header: #0D141F;
+  --frame-surface: #111827;
+  --frame-surface-raised: #172231;
+  --frame-surface-hover: #1E2A3A;
+  --frame-border: #293545;
+  --frame-border-strong: #3B4B60;
+  --frame-text: #F6F3EE;
+  --frame-text-secondary: #A4ADBD;
+  --frame-text-muted: #778496;
+  --frame-link: #89B4FF;
+  --frame-logo-red: #DE3144;
+  --frame-success: #26BB91;
+  --frame-warning: #E8AC56;
+  --frame-danger: #EE6B73;
+  --frame-accent: #7CA7FA;
+  --frame-on-accent: #0B0F17;
+  --frame-font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --frame-radius-control: 10px;
+  --frame-radius-card: 14px;
+  --frame-radius-large: 20px;
+  --frame-shadow-raised: 0 12px 30px rgba(0,0,0,.20);
+}
+/* Apply `data-belt` on the app shell, not globally to unauthenticated pages. */
+[data-belt="white"]  { --frame-accent: #ECEFF4; }
+[data-belt="blue"]   { --frame-accent: #79A9FF; }
+[data-belt="purple"] { --frame-accent: #B38AF5; }
+[data-belt="brown"]  { --frame-accent: #D49A6B; }
+[data-belt="black"]  { --frame-accent: #EE6875; }
+/* Foreground color of accent buttons is dark for WCAG contrast against these bright fills. */
+.frame-focus-ring:focus-visible { outline: 2px solid var(--frame-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
