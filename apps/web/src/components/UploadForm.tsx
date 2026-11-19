@@ -40,6 +40,16 @@ function extOf(file: File): string {
   return "mp4";
 }
 
+// Accept anything the browser tags as a video. Phone galleries (iOS especially)
+// sometimes hand back a file with an empty MIME type, so fall back to the
+// extension rather than wrongly rejecting a real gallery video.
+const VIDEO_EXT = /\.(mp4|m4v|mov|qt|webm|mkv|avi|ogv|3gp|3g2|mpg|mpeg|ts)$/i;
+function isVideoFile(f: File): boolean {
+  return (
+    f.type.startsWith("video/") || (f.type === "" && VIDEO_EXT.test(f.name))
+  );
+}
+
 function titleFromName(name: string): string {
   const dot = name.lastIndexOf(".");
   return (dot > 0 ? name.slice(0, dot) : name).slice(0, 200);
@@ -68,13 +78,13 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   function pickFile(f: File | undefined | null) {
     setError(null);
     if (!f) return;
-    if (!f.type.startsWith("video/")) {
+    if (!isVideoFile(f)) {
       setError("Please choose a video file (MP4, MOV, WebM, …).");
       return;
     }
     if (f.size > MAX_BYTES) {
       setError(
-        `That file is ${(f.size / 1024 / 1024).toFixed(0)} MB. The limit is ${MAX_MB} MB — upload a shorter or compressed clip.`,
+        `That clip is ${(f.size / 1024 / 1024).toFixed(0)} MB — over the ${MAX_MB} MB limit. Trim it in your Photos app, or upload a single shorter round.`,
       );
       return;
     }
@@ -200,11 +210,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
               />
             </svg>
           </span>
-          <span className="text-sm font-medium text-ink">
-            Drag and drop your roll here
-          </span>
+          <span className="text-sm font-medium text-ink">Add a roll</span>
           <span className="text-sm text-secondary">
-            or click to choose a file
+            Tap to choose a video, or drag one here
           </span>
           <span className="mt-1 text-xs text-muted">
             MP4, MOV, WebM · up to {MAX_MB} MB
