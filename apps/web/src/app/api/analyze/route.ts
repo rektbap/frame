@@ -1,10 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { runAnalysis } from "@/lib/jobs/runAnalysis";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 
 const bodySchema = z.object({ videoId: z.uuid() });
+
+// Keep the function alive long enough for a short roll to finish analysis on
+// serverless. 60s is the Vercel Hobby ceiling; long videos may still time out.
+export const maxDuration = 60;
 
 // POST /api/analyze — create an analysis job for a video and kick off the
 // background run. Returns the job id immediately; the client polls for status.
@@ -76,9 +80,12 @@ export async function POST(request: Request) {
     );
   }
 
-  // Fire-and-forget. runAnalysis catches its own errors and always ends the job
-  // in completed/failed. (On serverless this needs a queue later — see README.)
-  void runAnalysis(job.id, videoId);
+  // Run after the response flushes. `after()` keeps the serverless function
+  // alive (via waitUntil on Vercel) until runAnalysis finishes or maxDuration
+  // is hit, so the job actually completes in production. runAnalysis catches
+  // its own errors and always ends the job in completed/failed. A durable queue
+  // is the right long-term answer for longer videos — see README.
+  after(() => runAnalysis(job.id, videoId));
 
   return NextResponse.json({ jobId: job.id, status: "processing" });
 }

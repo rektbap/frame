@@ -16,6 +16,11 @@ depends on camera angle and visibility, and the model can be wrong.
 - Google Gemini (`gemini-3.5-flash`, with fallback to other flash models) for video analysis
 - Zod for validating model output
 
+## Deployment
+
+To put Frame online for testers (Vercel + the existing Supabase/Gemini free
+tiers), see [DEPLOY.md](DEPLOY.md).
+
 ## Required services
 
 1. A Supabase project (free tier is fine for development).
