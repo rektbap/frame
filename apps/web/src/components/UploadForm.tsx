@@ -180,12 +180,26 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             setDragging(false);
             pickFile(e.dataTransfer.files?.[0]);
           }}
-          className={`frame-focus-ring flex min-h-[180px] w-full flex-col items-center justify-center gap-1 rounded-[var(--round-surface)] border-2 border-dashed px-6 py-12 text-center transition-colors sm:min-h-[220px] ${
+          className={`frame-focus-ring flex min-h-[220px] w-full flex-col items-center justify-center gap-2 rounded-[var(--round-surface)] border-2 border-dashed px-6 py-12 text-center transition-colors sm:min-h-[260px] ${
             dragging
               ? "border-accent bg-surface-raised"
               : "border-line hover:border-line-strong"
           }`}
         >
+          <span
+            aria-hidden="true"
+            className="mb-1 flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-muted"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 16V4m0 0L7 9m5-5l5 5M5 20h14"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
           <span className="text-sm font-medium text-ink">
             Drag and drop your roll here
           </span>

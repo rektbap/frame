@@ -12,6 +12,8 @@ export type VideoRow = {
   id: string;
   title: string;
   analysis_goal: string;
+  belt_level: string | null;
+  gi_type: string | null;
   created_at: string;
   analysis_jobs: JobRow[];
 };

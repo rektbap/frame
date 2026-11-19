@@ -32,7 +32,7 @@ export function AppNav() {
           aria-label="Frame — your rolls"
           className="frame-focus-ring rounded-[var(--round-control)]"
         >
-          <FrameMark className="h-7 w-auto" />
+          <FrameMark className="h-9 w-auto" />
         </Link>
 
         <nav className="flex items-center gap-0.5 sm:gap-1">

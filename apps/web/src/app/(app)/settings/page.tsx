@@ -27,30 +27,38 @@ export default async function SettingsPage() {
         Settings
       </h1>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold text-ink">Account</h2>
-        <p className="mt-2 text-sm text-secondary">{email}</p>
-      </section>
+      <div className="mt-8 flex flex-col gap-5">
+        {/* Account */}
+        <section className="rounded-[var(--round-surface)] border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-sm font-semibold text-ink">Account</h2>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-secondary">{email}</p>
+          </div>
+        </section>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold text-ink">Belt rank</h2>
-        <p className="mb-3 mt-1 text-sm leading-relaxed text-secondary">
-          Sets your interface accent and gives the model context for reviews. It
-          never changes the logo or the analysis itself.
-        </p>
-        <SettingsForm initialBelt={belt} />
-      </section>
+        {/* Belt theme */}
+        <section className="rounded-[var(--round-surface)] border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-sm font-semibold text-ink">Belt rank</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-secondary">
+            Sets your interface accent and gives the model context for reviews.
+            It never changes the logo or the analysis itself.
+          </p>
+          <SettingsForm initialBelt={belt} />
+        </section>
 
-      <section className="mt-10 border-t border-line pt-6">
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink"
-          >
-            Sign out
-          </button>
-        </form>
-      </section>
+        {/* Sign out */}
+        <section className="rounded-[var(--round-surface)] border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-sm font-semibold text-ink">Session</h2>
+          <form action={signOut} className="mt-3">
+            <button
+              type="submit"
+              className="frame-focus-ring rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink"
+            >
+              Sign out
+            </button>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

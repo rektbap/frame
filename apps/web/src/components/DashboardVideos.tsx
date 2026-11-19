@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@frame/core/constants";
+import { cap } from "@frame/core/format";
 import { getJob, startAnalysis } from "@/lib/jobs/client";
 import type { JobRow, VideoRow } from "@frame/core/types";
 
@@ -13,6 +14,8 @@ type Row = {
   id: string;
   title: string;
   analysisGoal: string;
+  beltLevel: string | null;
+  giType: string | null;
   createdAt: string;
   status: VideoStatus;
   jobId: string | null;
@@ -35,12 +38,30 @@ function toRow(v: VideoRow): Row {
     id: v.id,
     title: v.title,
     analysisGoal: v.analysis_goal,
+    beltLevel: v.belt_level,
+    giType: v.gi_type,
     createdAt: v.created_at,
     status,
     jobId: job?.id ?? null,
     errorMessage: status === "failed" ? (job?.error_message ?? null) : null,
     busy: false,
   };
+}
+
+function giLabel(gi: string | null): string | null {
+  if (!gi) return null;
+  return gi === "no_gi" ? "No-gi" : "Gi";
+}
+
+function metaLine(row: Row): string {
+  return [
+    giLabel(row.giType),
+    row.beltLevel ? `${cap(row.beltLevel)} belt` : null,
+    ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal,
+    formatDate(row.createdAt),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function formatDate(iso: string): string {
@@ -51,27 +72,18 @@ function formatDate(iso: string): string {
   });
 }
 
-function PosterPlaceholder() {
+// No poster is stored for a roll (no server-side frame extraction), so every
+// card uses the honest branded placeholder rather than a fabricated still.
+function RollPoster() {
   return (
     <div className="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-[10px] border border-line bg-surface-raised sm:w-[152px]">
-      <span
-        className="absolute inset-0 flex items-center justify-center"
-        style={{ color: "var(--muted)" }}
+      {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
+      <img
+        src="/brand/roll-placeholder.svg"
+        alt=""
         aria-hidden="true"
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-          <rect
-            x="3"
-            y="5"
-            width="18"
-            height="14"
-            rx="2"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <path d="M10 9.5l4.5 2.5L10 14.5z" fill="currentColor" />
-        </svg>
-      </span>
+        className="absolute inset-0 h-full w-full object-cover"
+      />
     </div>
   );
 }
@@ -144,15 +156,14 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
           className="rounded-[var(--round-surface)] border border-line bg-surface p-3 sm:p-4"
         >
           <div className="flex gap-3 sm:gap-4">
-            <PosterPlaceholder />
+            <RollPoster />
 
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{row.title}</p>
                   <p className="mt-0.5 text-sm text-secondary">
-                    {ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal}{" "}
-                    · {formatDate(row.createdAt)}
+                    {metaLine(row)}
                   </p>
                 </div>
                 <div className="shrink-0">

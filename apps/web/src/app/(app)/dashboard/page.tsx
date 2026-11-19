@@ -1,8 +1,12 @@
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
 import type { VideoRow } from "@frame/core/types";
+
+const BELT_STRIPE =
+  "linear-gradient(90deg,#222b34 0 28%,var(--frame-logo-red) 28% 89%,#f6f3ee 89%)";
 
 const ACCENT_CTA =
   "frame-focus-ring inline-flex w-fit items-center rounded-[var(--round-control)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90";
@@ -19,7 +23,7 @@ export default async function DashboardPage() {
   const { data, error } = await supabase
     .from("videos")
     .select(
-      "id, title, analysis_goal, created_at, analysis_jobs(id, status, started_at, error_message)",
+      "id, title, analysis_goal, belt_level, gi_type, created_at, analysis_jobs(id, status, started_at, error_message)",
     )
     .order("created_at", { ascending: false });
 
@@ -27,9 +31,18 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      {/* Intro band */}
+      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+          <p className="flex items-center gap-2.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-[22px] shrink-0 rounded-[1px]"
+              style={{ background: BELT_STRIPE }}
+            />
+            Your film room
+          </p>
+          <h1 className="mt-2.5 text-[32px] font-bold leading-tight tracking-tight text-ink">
             Your rolls
           </h1>
           <p className="mt-1 text-sm text-secondary">
@@ -63,24 +76,44 @@ export default async function DashboardPage() {
       )}
 
       {!error && videos.length === 0 && (
-        <div className="mx-auto mt-10 max-w-[680px] rounded-[var(--round-large)] border border-line bg-surface p-10 text-center">
-          <h2 className="text-lg font-semibold tracking-tight text-ink">
-            Your first roll starts here
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-secondary">
-            Upload a sparring video to get a roll review — the key moments, the
-            likely cause, and one clear training focus.
-          </p>
-          <Link
-            href="/upload"
-            className={`${ACCENT_CTA} mt-6`}
-            style={{
-              backgroundColor: "var(--frame-accent)",
-              color: "var(--frame-on-accent)",
-            }}
-          >
-            Upload a roll
-          </Link>
+        <div className="mt-8 overflow-hidden rounded-[var(--round-large)] border border-line bg-surface sm:grid sm:grid-cols-[1.1fr_0.9fr]">
+          <div className="flex flex-col justify-center p-8 sm:p-10">
+            <h2 className="text-xl font-bold tracking-tight text-ink">
+              Your first roll starts here
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
+              Upload a sparring video to get a roll review — the key moments,
+              the likely cause, and one clear training focus for next class.
+            </p>
+            <Link
+              href="/upload"
+              className={`${ACCENT_CTA} mt-6`}
+              style={{
+                backgroundColor: "var(--frame-accent)",
+                color: "var(--frame-on-accent)",
+              }}
+            >
+              Upload your first roll
+            </Link>
+          </div>
+          {/* Editorial accent — brand imagery, not a user upload */}
+          <div className="relative hidden min-h-[220px] sm:block">
+            <Image
+              src="/brand/grip-detail.webp"
+              alt=""
+              fill
+              sizes="(max-width: 1240px) 40vw, 480px"
+              className="object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(90deg,var(--frame-surface) 0%,color-mix(in srgb,var(--frame-surface) 20%,transparent) 55%,transparent 100%)",
+              }}
+            />
+          </div>
         </div>
       )}
 

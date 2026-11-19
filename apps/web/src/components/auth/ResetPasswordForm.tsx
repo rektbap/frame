@@ -15,13 +15,16 @@ export function ResetPasswordForm() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16">
+    <div
+      data-scope="marketing"
+      className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-16"
+    >
       <Link
         href="/"
         aria-label="Frame home"
         className="frame-focus-ring mb-8 w-fit rounded-[var(--round-control)]"
       >
-        <FrameMark className="h-7 w-auto" />
+        <FrameMark className="h-9 w-auto" />
       </Link>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight text-ink">
         Set a new password
