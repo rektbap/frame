@@ -1,7 +1,7 @@
 // Theme + belt context. The belt lives in state here so any screen can read the
-// current theme (useTheme) or change the accent (useBelt). No auth yet — Phase 3
-// sets the belt from the signed-in profile; for now it is selectable to
-// demonstrate the accent swap.
+// current theme (useTheme) or change the accent (useBelt). Reading the belt from
+// the signed-in profile is Phase 4; for now it is selectable to demonstrate the
+// accent swap. Auth screens override this with the fixed purple (marketing).
 import {
   createContext,
   useContext,
