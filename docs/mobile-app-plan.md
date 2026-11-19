@@ -75,8 +75,8 @@ Workspace tooling: npm workspaces (already set up in Phase 1).
 1. **✅ Monorepo restructure.** Done — `apps/web` + `packages/core` (tokens,
    schemas, constants, types). Web unchanged.
 2. **Expo scaffold.** expo-router navigation; **dark-first theme from the shared
-   tokens** (`@frame/core/tokens`, i.e. `frame-tokens.json`); load **Inter** (not
-   Archivo/IBM Plex); belt-accent plumbing (a theme/context that swaps the accent
+   tokens** (`@frame/core/tokens`, i.e. `frame-tokens.json`); load **Inter**
+   (brand kit v2); belt-accent plumbing (a theme/context that swaps the accent
    by the user's belt); env wiring. Metro needs workspace-symlink support like the
    web's `transpilePackages` (core is shipped as TS source).
 3. **Auth.** Supabase email+password in RN (session in `expo-secure-store`),
