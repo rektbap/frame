@@ -123,10 +123,13 @@ export default async function Home() {
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-6 sm:px-8">
           <Link
             href="/"
-            aria-label="Frame home"
+            aria-label="MatReplay home"
             className="frame-focus-ring rounded-[var(--round-control)]"
           >
-            <FrameMark className="h-10 w-auto" />
+            {/* Knot-only on very narrow screens so the longer wordmark never
+                crowds the nav; full lockup from sm up. */}
+            <FrameMark variant="mark" className="h-8 w-auto sm:hidden" />
+            <FrameMark className="hidden h-10 w-auto sm:block" />
           </Link>
           <nav
             aria-label="Primary"
@@ -146,7 +149,7 @@ export default async function Home() {
               <>
                 <Link
                   href="/login"
-                  className="frame-focus-ring rounded-[var(--round-control)] px-1 py-1 font-medium text-secondary transition-colors hover:text-ink"
+                  className="frame-focus-ring whitespace-nowrap rounded-[var(--round-control)] px-1 py-1 font-medium text-secondary transition-colors hover:text-ink"
                 >
                   Log in
                 </Link>
@@ -197,7 +200,7 @@ export default async function Home() {
                 </span>
               </h1>
               <p className="mt-6 max-w-[520px] text-[17px] leading-[1.65] text-[color-mix(in_srgb,var(--frame-text)_82%,var(--frame-text-secondary))]">
-                Every roll has a lesson. Frame helps you spot the crucial
+                Every roll has a lesson. MatReplay helps you spot the crucial
                 exchanges, understand the technical cause, and know exactly what
                 to focus on next.
               </p>
@@ -431,7 +434,7 @@ export default async function Home() {
               </h2>
               <p className="mt-5 max-w-[500px] text-base leading-[1.75] text-secondary">
                 The underhook you missed. The frame you lost. The pause before
-                the scramble. Frame is built around the language and decisions
+                the scramble. MatReplay is built around the language and decisions
                 of Brazilian jiu-jitsu — not generic motion scores.
               </p>
               <span
@@ -478,7 +481,7 @@ export default async function Home() {
               <PrimaryCta href={closingCta.href}>{closingCta.label}</PrimaryCta>
             </div>
             <p className="mt-7 text-[11px] uppercase tracking-[0.15em] text-muted">
-              Frame / AI-assisted BJJ roll review
+              MatReplay / AI-assisted BJJ roll review
             </p>
           </div>
         </section>

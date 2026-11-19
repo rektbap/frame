@@ -87,7 +87,7 @@ export function AuthForm({ mode, action }: Props) {
         <div className="mx-auto w-full max-w-sm">
           <Link
             href="/"
-            aria-label="Frame home"
+            aria-label="MatReplay home"
             className="frame-focus-ring mb-8 inline-block w-fit rounded-[var(--round-control)] lg:hidden"
           >
             <FrameMark className="h-9 w-auto" />

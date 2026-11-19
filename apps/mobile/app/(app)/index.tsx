@@ -41,7 +41,7 @@ export default function HomeScreen() {
           }}
         />
         <Text style={[textStyle("display", "bold"), { color: c.text }]}>
-          Frame
+          MatReplay
         </Text>
         <Text style={[textStyle("h3"), { color: c.textSecondary }]}>
           AI roll review for BJJ.

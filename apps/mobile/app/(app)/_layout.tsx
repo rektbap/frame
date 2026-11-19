@@ -17,7 +17,7 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: theme.colors.canvas },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Frame" }} />
+      <Stack.Screen name="index" options={{ title: "MatReplay" }} />
       <Stack.Screen name="theme" options={{ title: "Theme tokens" }} />
     </Stack>
   );

@@ -55,7 +55,7 @@ export default function ForgotPasswordScreen() {
             your password. Check your inbox — and your spam folder.
           </Text>
           <Text style={[textStyle("compact"), { color: accent }]}>
-            The reset link currently opens on the Frame web app.
+            The reset link currently opens on the MatReplay web app.
           </Text>
         </View>
       </AuthScaffold>

@@ -1,11 +1,11 @@
-# Frame
+# MatReplay
 
-AI roll review for BJJ. Upload a sparring video ("roll") and Frame returns a
+AI roll review for BJJ. Upload a sparring video ("roll") and MatReplay returns a
 conservative, timestamped technical review: the few key moments that changed the
 round, the likely technical cause, a suggested correction and drill, and one
 priority training focus for next class.
 
-Frame is a training tool, not a replacement for a coach. Analysis quality
+MatReplay is a training tool, not a replacement for a coach. Analysis quality
 depends on camera angle and visibility, and the model can be wrong.
 
 ## Stack
@@ -18,7 +18,7 @@ depends on camera angle and visibility, and the model can be wrong.
 
 ## Deployment
 
-To put Frame online for testers (Vercel + the existing Supabase/Gemini free
+To put MatReplay online for testers (Vercel + the existing Supabase/Gemini free
 tiers), see [DEPLOY.md](DEPLOY.md).
 
 ## Required services

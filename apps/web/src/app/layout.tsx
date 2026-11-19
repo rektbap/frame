@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Frame — see the moments that matter",
+  title: "MatReplay — see the moments that matter",
   description:
     "Upload your BJJ rolls and get a timestamped review: the key moments that changed the round, the likely technical cause, and one clear training focus.",
 };

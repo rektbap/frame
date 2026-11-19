@@ -29,10 +29,12 @@ export function AppNav() {
       <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-4 sm:h-[72px] sm:px-8">
         <Link
           href="/dashboard"
-          aria-label="Frame — your rolls"
+          aria-label="MatReplay — your rolls"
           className="frame-focus-ring rounded-[var(--round-control)]"
         >
-          <FrameMark className="h-9 w-auto" />
+          {/* Knot-only on mobile so the wordmark never crowds the nav tabs. */}
+          <FrameMark variant="mark" className="h-8 w-auto sm:hidden" />
+          <FrameMark className="hidden h-9 w-auto sm:block" />
         </Link>
 
         <nav className="flex items-center gap-0.5 sm:gap-1">

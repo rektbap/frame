@@ -6,7 +6,7 @@ import type { ExpoConfig } from "expo/config";
 // (SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY) stay in apps/web and must never
 // appear in the mobile app.
 const config: ExpoConfig = {
-  name: "Frame",
+  name: "MatReplay",
   slug: "frame",
   scheme: "frame",
   version: "0.1.0",

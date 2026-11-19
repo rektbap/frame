@@ -1,9 +1,10 @@
-# Frame — Design system
+# MatReplay — Design system
 
-The visual identity is the **Frame brand kit v2** (Film Room × Tatami Editorial,
+The visual identity is the **MatReplay brand kit v2** (Film Room × Tatami Editorial,
 dark-first): raw, physically credible BJJ photography outside the app; calm, exact
-data structures inside it. The written specs are the source of truth and live in
-[`docs/brand-kit/`](docs/brand-kit/):
+data structures inside it. The kit is unchanged by the 2026-11-19 rename from Frame;
+its archived spec files under [`docs/brand-kit/`](docs/brand-kit/) still carry the
+legacy `Frame`/`frame-tokens` names and are left as historical record:
 
 - `01-BRAND-BRIEF.md` — concept, positioning, personality
 - `02-VISUAL-STYLEGUIDE.md` — palette, belt theming, typography, spacing, logo rules

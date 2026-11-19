@@ -1,4 +1,4 @@
-# Deploying Frame
+# Deploying MatReplay
 
 Goal: get a public URL your friends and training partners can test on, for free.
 

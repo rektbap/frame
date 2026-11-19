@@ -24,7 +24,7 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
     >
       <Link
         href="/"
-        aria-label="Frame home"
+        aria-label="MatReplay home"
         className="frame-focus-ring mb-8 w-fit rounded-[var(--round-control)]"
       >
         <FrameMark className="h-9 w-auto" />
