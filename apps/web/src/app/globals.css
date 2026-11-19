@@ -32,6 +32,11 @@
   --frame-accent: #7ca7fa; /* unset default; belt overrides below */
   --frame-on-accent: #0b0f17;
 
+  /* Brand purple — marketing/public surfaces only (never belt-themed). */
+  --frame-purple: #8b5cf6;
+  --frame-purple-hover: #a78bfa;
+  --frame-purple-glow: #b794f6; /* luminous headline highlight */
+
   /* Belt dot/marker colors (belt chips) */
   --belt-white: #eceff4;
   --belt-blue: #79a9ff;
@@ -86,6 +91,14 @@
 }
 [data-belt="black"] {
   --frame-accent: var(--belt-black);
+}
+
+/* Public marketing surfaces (landing, auth) use fixed brand purple as the
+   accent, independent of any belt. Every `var(--frame-accent)` CTA flips to
+   purple with no per-component change. On-accent stays dark (legible on purple). */
+[data-scope="marketing"] {
+  --frame-accent: var(--frame-purple);
+  --frame-accent-hover: var(--frame-purple-hover);
 }
 
 @theme inline {
