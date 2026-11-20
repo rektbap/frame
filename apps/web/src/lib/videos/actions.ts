@@ -28,6 +28,11 @@ export async function createVideo(
 
   const v = parsed.data;
   const storagePath = `${user.id}/${v.videoId}.${v.ext}`;
+  // Derived server-side (never trust a client path). Matches the fixed path the
+  // browser uploads the captured frame to, under the user's own folder.
+  const thumbnailPath = v.hasThumbnail
+    ? `${user.id}/${v.videoId}.thumb.webp`
+    : null;
 
   const { error } = await supabase.from("videos").insert({
     id: v.videoId,
@@ -40,6 +45,7 @@ export async function createVideo(
     gi_type: v.giType ?? null,
     starting_position: v.startingPosition ?? null,
     analysis_goal: v.analysisGoal,
+    thumbnail_path: thumbnailPath,
   });
 
   if (error) {

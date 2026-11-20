@@ -16,6 +16,7 @@ type Row = {
   analysisGoal: string;
   beltLevel: string | null;
   giType: string | null;
+  thumbnailUrl: string | null;
   createdAt: string;
   status: VideoStatus;
   jobId: string | null;
@@ -31,7 +32,7 @@ function latestJob(jobs: JobRow[]): JobRow | null {
   )[0];
 }
 
-function toRow(v: VideoRow): Row {
+function toRow(v: VideoRow, thumbnailUrl: string | null): Row {
   const job = latestJob(v.analysis_jobs);
   const status = (job?.status as VideoStatus) ?? "uploaded";
   return {
@@ -40,6 +41,7 @@ function toRow(v: VideoRow): Row {
     analysisGoal: v.analysis_goal,
     beltLevel: v.belt_level,
     giType: v.gi_type,
+    thumbnailUrl,
     createdAt: v.created_at,
     status,
     jobId: job?.id ?? null,
@@ -72,24 +74,37 @@ function formatDate(iso: string): string {
   });
 }
 
-// No poster is stored for a roll (no server-side frame extraction), so every
-// card uses the honest branded placeholder rather than a fabricated still.
-function RollPoster() {
+// A roll's poster is a real frame captured in the browser at upload (see
+// lib/video/thumbnail). When there isn't one — older rolls, or a codec the
+// browser couldn't decode — or the signed URL fails to load, we fall back to
+// the honest branded placeholder rather than a fabricated still.
+function RollPoster({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const showReal = Boolean(src) && !failed;
   return (
     <div className="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-[10px] border border-line bg-surface-raised sm:w-[152px]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL / static brand SVG */}
       <img
-        src="/brand/roll-placeholder.svg"
+        src={showReal ? (src as string) : "/brand/roll-placeholder.svg"}
         alt=""
         aria-hidden="true"
+        onError={() => setFailed(true)}
         className="absolute inset-0 h-full w-full object-cover"
       />
     </div>
   );
 }
 
-export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }) {
-  const [rows, setRows] = useState<Row[]>(() => initialVideos.map(toRow));
+export function DashboardVideos({
+  initialVideos,
+  thumbnailUrls,
+}: {
+  initialVideos: VideoRow[];
+  thumbnailUrls: Record<string, string | null>;
+}) {
+  const [rows, setRows] = useState<Row[]>(() =>
+    initialVideos.map((v) => toRow(v, thumbnailUrls[v.id] ?? null)),
+  );
 
   // Poll any processing jobs until they reach a terminal state.
   useEffect(() => {
@@ -156,7 +171,7 @@ export function DashboardVideos({ initialVideos }: { initialVideos: VideoRow[] }
           className="rounded-[var(--round-surface)] border border-line bg-surface p-3 sm:p-4"
         >
           <div className="flex gap-3 sm:gap-4">
-            <RollPoster />
+            <RollPoster src={row.thumbnailUrl} />
 
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <div className="flex items-start justify-between gap-3">

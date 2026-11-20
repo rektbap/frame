@@ -23,11 +23,33 @@ export default async function DashboardPage() {
   const { data, error } = await supabase
     .from("videos")
     .select(
-      "id, title, analysis_goal, belt_level, gi_type, created_at, analysis_jobs(id, status, started_at, error_message)",
+      "id, title, analysis_goal, belt_level, gi_type, thumbnail_path, created_at, analysis_jobs(id, status, started_at, error_message)",
     )
     .order("created_at", { ascending: false });
 
   const videos = (data ?? []) as unknown as VideoRow[];
+
+  // Sign the private thumbnail objects so the dashboard can render real frames.
+  // Older rolls (and undecodable uploads) have no thumbnail and fall back to the
+  // branded placeholder. Map each video id to its signed URL (or null).
+  const thumbUrls: Record<string, string | null> = {};
+  const withThumbs = videos.filter((v) => v.thumbnail_path);
+  if (withThumbs.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from("rolls")
+      .createSignedUrls(
+        withThumbs.map((v) => v.thumbnail_path as string),
+        60 * 60, // 1 hour
+      );
+    const urlByPath = new Map(
+      (signed ?? [])
+        .filter((s) => !s.error && s.signedUrl)
+        .map((s) => [s.path as string, s.signedUrl]),
+    );
+    for (const v of withThumbs) {
+      thumbUrls[v.id] = urlByPath.get(v.thumbnail_path as string) ?? null;
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
@@ -117,7 +139,9 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      {!error && videos.length > 0 && <DashboardVideos initialVideos={videos} />}
+      {!error && videos.length > 0 && (
+        <DashboardVideos initialVideos={videos} thumbnailUrls={thumbUrls} />
+      )}
     </div>
   );
 }

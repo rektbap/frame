@@ -21,6 +21,9 @@ export const createVideoSchema = z.object({
   giType: z.enum(GI_VALUES).nullable().optional(),
   startingPosition: z.string().trim().min(1).max(100).nullable().optional(),
   analysisGoal: z.enum(GOAL_VALUES),
+  // Whether the browser captured + uploaded a thumbnail frame for this roll.
+  // The server derives the storage path itself; the client only reports success.
+  hasThumbnail: z.boolean().optional(),
 });
 
 export type CreateVideoInput = z.infer<typeof createVideoSchema>;

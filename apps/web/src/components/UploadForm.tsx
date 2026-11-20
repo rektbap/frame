@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { createVideo } from "@/lib/videos/actions";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
+import { capturePoster } from "@/lib/video/thumbnail";
 import { cap } from "@frame/core/format";
 import {
   ANALYSIS_GOALS,
@@ -116,9 +117,13 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
     const videoId = crypto.randomUUID();
     const ext = extOf(file);
     const path = `${user.id}/${videoId}.${ext}`;
+    const thumbPath = `${user.id}/${videoId}.thumb.webp`;
 
     setPhase("uploading");
     setProgress(0);
+    // Capture a poster frame while the video uploads — network and canvas work
+    // overlap, so this is mostly free. Best-effort: never blocks the upload.
+    const posterPromise = capturePoster(file).catch(() => null);
     try {
       await uploadToStorage({
         bucket: "rolls",
@@ -133,6 +138,23 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       return;
     }
 
+    // Upload the captured frame, if any. Cap the wait so an undecodable file
+    // can't stall the flow; on failure we just skip the thumbnail.
+    let hasThumbnail = false;
+    const poster = await Promise.race([
+      posterPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+    ]);
+    if (poster) {
+      const { error: thumbErr } = await supabase.storage
+        .from("rolls")
+        .upload(thumbPath, poster, {
+          contentType: poster.type || "image/webp",
+          upsert: true,
+        });
+      hasThumbnail = !thumbErr;
+    }
+
     setPhase("saving");
     const result = await createVideo({
       videoId,
@@ -144,11 +166,14 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       giType: gi || null,
       startingPosition: position || null,
       analysisGoal: goal,
+      hasThumbnail,
     });
 
     if (result.error) {
-      // The file uploaded but the row failed — remove the orphaned object.
-      await supabase.storage.from("rolls").remove([path]);
+      // The file uploaded but the row failed — remove the orphaned objects.
+      await supabase.storage
+        .from("rolls")
+        .remove(hasThumbnail ? [path, thumbPath] : [path]);
       setPhase("error");
       setError(result.error);
       return;
