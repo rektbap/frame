@@ -11,11 +11,16 @@ import {
   type ReportInsightView,
 } from "@/components/InsightCard";
 import { DetectedTags } from "@/components/tags/DetectedTags";
+import type {
+  EditorAiTag,
+  EditorOverride,
+} from "@/components/tags/TagManagerDialog";
 import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
 import {
   effectiveTagsFor,
   type RawOverride,
 } from "@/lib/videos/effectiveTags";
+import { tagLabel } from "@frame/core/taxonomy/tags";
 import type { RollTagLite, EffectiveTagLite } from "@frame/core/types";
 
 type VideoView = {
@@ -138,6 +143,8 @@ export default async function VideoReportPage({
   // the owner; one scoped query, no full-report fetch.
   let detailTags: EffectiveTagLite[] = [];
   let tagsAttempted = false;
+  let editorAiTags: EditorAiTag[] = [];
+  let editorOverrides: EditorOverride[] = [];
   if (TAGS_ENABLED && report) {
     const { data: tagData } = await supabase
       .from("roll_tags")
@@ -154,6 +161,13 @@ export default async function VideoReportPage({
       overrideRows = (ovData ?? []) as RawOverride[];
     }
     detailTags = effectiveTagsFor(aiRows, overrideRows);
+    editorAiTags = aiRows.map((r) => ({
+      category: r.category,
+      slug: r.slug,
+      label: tagLabel(r.slug),
+      evidence_seconds: r.evidence_seconds,
+    }));
+    editorOverrides = overrideRows;
     // Was a tag-capable analysis ever run for this roll? (v1 predates tagging,
     // so a v1 roll with no tags should offer backfill, not claim "none found".)
     const { data: jobRow } = await supabase
@@ -255,9 +269,16 @@ export default async function VideoReportPage({
             </div>
           </div>
 
-          {TAGS_ENABLED && (detailTags.length > 0 || tagsAttempted) && (
-            <DetectedTags tags={detailTags} />
-          )}
+          {TAGS_ENABLED &&
+            (detailTags.length > 0 || tagsAttempted || LIBRARY_EDITING) && (
+              <DetectedTags
+                tags={detailTags}
+                editable={LIBRARY_EDITING}
+                videoId={video.id}
+                aiTags={editorAiTags}
+                overrides={editorOverrides}
+              />
+            )}
 
           <section className="mt-10">
             <h2 className="text-lg font-semibold tracking-tight text-ink">
