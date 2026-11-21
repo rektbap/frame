@@ -8,6 +8,7 @@ import { createVideo } from "@/lib/videos/actions";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
 import { capturePoster } from "@/lib/video/thumbnail";
+import { compressVideo } from "@/lib/video/compress";
 import { cap } from "@frame/core/format";
 import {
   ANALYSIS_GOALS,
@@ -19,15 +20,20 @@ import {
   type GiType,
 } from "@frame/core/constants";
 
-const MAX_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50");
-const MAX_BYTES = MAX_MB * 1024 * 1024;
+// The final uploaded blob must fit the Storage bucket (50 MB). Larger originals
+// are downscaled in the browser first (see lib/video/compress), so the picker
+// accepts big phone videos and only the compressed result faces this ceiling.
+const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50");
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+// Guard against absurd inputs; anything under this is compressed when needed.
+const MAX_INPUT_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 
 // "scramble" and "reset / unclear" aren't meaningful starting positions.
 const STARTING_POSITIONS = BJJ_POSITIONS.filter(
   (p) => p !== "scramble" && p !== "reset / unclear",
 );
 
-type Phase = "idle" | "uploading" | "saving" | "error";
+type Phase = "idle" | "compressing" | "uploading" | "saving" | "error";
 
 const SELECT_CLASS =
   "frame-focus-ring min-h-[44px] rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
@@ -74,7 +80,8 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const busy = phase === "uploading" || phase === "saving";
+  const busy =
+    phase === "compressing" || phase === "uploading" || phase === "saving";
 
   function pickFile(f: File | undefined | null) {
     setError(null);
@@ -83,9 +90,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       setError("Please choose a video file (MP4, MOV, WebM, …).");
       return;
     }
-    if (f.size > MAX_BYTES) {
+    if (f.size > MAX_INPUT_BYTES) {
       setError(
-        `That clip is ${(f.size / 1024 / 1024).toFixed(0)} MB — over the ${MAX_MB} MB limit. Trim it in your Photos app, or upload a single shorter round.`,
+        `That file is ${(f.size / 1024 / 1024 / 1024).toFixed(1)} GB — too large to handle. Upload a single round rather than a whole session.`,
       );
       return;
     }
@@ -115,20 +122,57 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
     }
 
     const videoId = crypto.randomUUID();
-    const ext = extOf(file);
-    const path = `${user.id}/${videoId}.${ext}`;
     const thumbPath = `${user.id}/${videoId}.thumb.webp`;
+
+    // Downscale big originals in the browser before upload. BJJ analysis runs at
+    // low media resolution, so a ~480p, audio-free clip keeps everything the
+    // model uses while fitting the 50 MB bucket. Small clips upload untouched.
+    let uploadBlob: Blob = file;
+    let ext = extOf(file);
+    let mimeType: string | null = file.type || null;
+    let uploadSize = file.size;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPhase("compressing");
+      setProgress(0);
+      const compressed = await compressVideo(file, {
+        onProgress: (percent) => setProgress(percent),
+      }).catch(() => null);
+      if (!compressed) {
+        setPhase("error");
+        setError(
+          "We couldn't shrink this video in your browser. Try a shorter round, or use Chrome or Safari.",
+        );
+        return;
+      }
+      if (compressed.blob.size > MAX_UPLOAD_BYTES) {
+        setPhase("error");
+        setError(
+          `Even compressed, this round is ${(compressed.blob.size / 1024 / 1024).toFixed(0)} MB — still over ${MAX_UPLOAD_MB} MB. Upload a single shorter round (a few minutes).`,
+        );
+        return;
+      }
+      uploadBlob = compressed.blob;
+      ext = compressed.ext;
+      mimeType = compressed.mimeType;
+      uploadSize = compressed.blob.size;
+    }
+
+    const path = `${user.id}/${videoId}.${ext}`;
 
     setPhase("uploading");
     setProgress(0);
-    // Capture a poster frame while the video uploads — network and canvas work
-    // overlap, so this is mostly free. Best-effort: never blocks the upload.
+    // Capture a poster frame from the original (sharper) while the clip uploads —
+    // network and canvas work overlap, so it's mostly free. Best-effort: never
+    // blocks the upload.
     const posterPromise = capturePoster(file).catch(() => null);
     try {
       await uploadToStorage({
         bucket: "rolls",
         path,
-        file,
+        file: new File([uploadBlob], `${videoId}.${ext}`, {
+          type: mimeType ?? "application/octet-stream",
+        }),
         accessToken: session.access_token,
         onProgress: (p) => setProgress(p.percent),
       });
@@ -160,8 +204,8 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       videoId,
       title: title.trim(),
       ext,
-      fileSize: file.size,
-      mimeType: file.type || null,
+      fileSize: uploadSize,
+      mimeType,
       beltLevel: belt || null,
       giType: gi || null,
       startingPosition: position || null,
@@ -240,7 +284,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             Tap to choose a video, or drag one here
           </span>
           <span className="mt-1 text-xs text-muted">
-            MP4, MOV, WebM · up to {MAX_MB} MB
+            MP4, MOV, WebM · large clips are shrunk automatically
           </span>
         </button>
       ) : (
@@ -362,7 +406,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
         </div>
       </div>
 
-      {phase === "uploading" && (
+      {(phase === "compressing" || phase === "uploading") && (
         <div className="flex flex-col gap-1.5">
           <div className="h-2 w-full overflow-hidden rounded-[var(--round-chip)] bg-surface-sunken">
             <div
@@ -373,7 +417,16 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
               }}
             />
           </div>
-          <p className="text-xs text-muted">Uploading… {progress}%</p>
+          <p className="text-xs text-muted">
+            {phase === "compressing"
+              ? `Compressing… ${progress}%`
+              : `Uploading… ${progress}%`}
+          </p>
+          {phase === "compressing" && (
+            <p className="text-xs text-muted">
+              Shrinking a large video so it fits — keep this tab open.
+            </p>
+          )}
         </div>
       )}
 
@@ -400,11 +453,13 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             color: "var(--frame-on-accent)",
           }}
         >
-          {phase === "uploading"
-            ? "Uploading…"
-            : phase === "saving"
-              ? "Saving…"
-              : "Upload roll"}
+          {phase === "compressing"
+            ? "Compressing…"
+            : phase === "uploading"
+              ? "Uploading…"
+              : phase === "saving"
+                ? "Saving…"
+                : "Upload roll"}
         </button>
         <Link
           href="/dashboard"
