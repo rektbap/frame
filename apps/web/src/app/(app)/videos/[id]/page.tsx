@@ -10,6 +10,9 @@ import {
   type InsightFeedbackView,
   type ReportInsightView,
 } from "@/components/InsightCard";
+import { DetectedTags } from "@/components/tags/DetectedTags";
+import { TAGS_ENABLED } from "@/lib/flags";
+import type { RollTagLite } from "@frame/core/types";
 
 type VideoView = {
   id: string;
@@ -126,6 +129,18 @@ export default async function VideoReportPage({
     }
   }
 
+  // Library tags for this roll (only the reliable ones). RLS already limits to
+  // the owner; one scoped query, no full-report fetch.
+  let detailTags: RollTagLite[] = [];
+  if (TAGS_ENABLED && report) {
+    const { data: tagData } = await supabase
+      .from("roll_tags")
+      .select("video_id, category, slug, confidence, evidence_seconds")
+      .eq("video_id", id)
+      .in("confidence", ["high", "medium"]);
+    detailTags = (tagData ?? []) as RollTagLite[];
+  }
+
   const { data: signed } = await supabase.storage
     .from("rolls")
     .createSignedUrl(video.storage_path, SIGNED_URL_TTL);
@@ -216,6 +231,8 @@ export default async function VideoReportPage({
               </section>
             </div>
           </div>
+
+          {TAGS_ENABLED && <DetectedTags tags={detailTags} />}
 
           <section className="mt-10">
             <h2 className="text-lg font-semibold tracking-tight text-ink">
