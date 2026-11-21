@@ -3,6 +3,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
+import { failIfStale, STALE_JOB_MESSAGE } from "@/lib/jobs/stale";
 import type { VideoRow } from "@frame/core/types";
 
 const BELT_STRIPE =
@@ -28,6 +29,20 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false });
 
   const videos = (data ?? []) as unknown as VideoRow[];
+
+  // Self-heal any job whose Vercel function was killed mid-run (still
+  // "processing" long past the 60s ceiling) so the first paint shows retry
+  // rather than a spinner that never resolves. Only touches genuinely stale rows.
+  for (const v of videos) {
+    const latest = [...v.analysis_jobs].sort(
+      (a, b) =>
+        new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
+    )[0];
+    if (latest && (await failIfStale(supabase, latest))) {
+      latest.status = "failed";
+      latest.error_message = STALE_JOB_MESSAGE;
+    }
+  }
 
   // Sign the private thumbnail objects so the dashboard can render real frames.
   // Older rolls (and undecodable uploads) have no thumbnail and fall back to the

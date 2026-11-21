@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { runAnalysis } from "@/lib/jobs/runAnalysis";
+import { failIfStale } from "@/lib/jobs/stale";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 
 const bodySchema = z.object({ videoId: z.uuid() });
@@ -49,15 +50,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Video not found." }, { status: 404 });
   }
 
-  // One active job per video: reuse an in-flight job instead of duplicating.
+  // One active job per video: reuse a genuinely in-flight job instead of
+  // duplicating. A job stuck in "processing" past the 60s ceiling was killed
+  // mid-run — fail it and fall through to start a fresh one, so Retry works.
   const { data: activeRows } = await supabase
     .from("analysis_jobs")
-    .select("id")
+    .select("id, status, started_at")
     .eq("video_id", videoId)
     .eq("status", "processing")
     .limit(1);
   const active = activeRows?.[0];
-  if (active) {
+  if (active && !(await failIfStale(supabase, active))) {
     return NextResponse.json({ jobId: active.id, status: "processing" });
   }
 
