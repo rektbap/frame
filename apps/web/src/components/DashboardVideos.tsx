@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TagFilterMenu } from "@/components/tags/TagFilterMenu";
 import { CardTagRow } from "@/components/tags/TagChip";
 import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@frame/core/constants";
 import { cap } from "@frame/core/format";
 import { tagLabel } from "@frame/core/taxonomy/tags";
-import { getJob, startAnalysis } from "@/lib/jobs/client";
+import { getJob, startAnalysis, generateTags } from "@/lib/jobs/client";
 import type {
   JobRow,
   VideoRow,
@@ -214,6 +215,7 @@ export function DashboardVideos({
   filterOptions = { positions: [], techniques: [] },
   initialPositions = [],
   initialTechniques = [],
+  backfillable = [],
 }: {
   initialVideos: VideoRow[];
   thumbnailUrls: Record<string, string | null>;
@@ -222,6 +224,7 @@ export function DashboardVideos({
   filterOptions?: { positions: TagFilterOption[]; techniques: TagFilterOption[] };
   initialPositions?: string[];
   initialTechniques?: string[];
+  backfillable?: string[];
 }) {
   const [rows, setRows] = useState<Row[]>(() =>
     initialVideos.map((v) => toRow(v, thumbnailUrls[v.id] ?? null)),
@@ -235,6 +238,11 @@ export function DashboardVideos({
   const [selTech, setSelTech] = useState<Set<string>>(
     () => new Set(initialTechniques),
   );
+  const [gen, setGen] = useState<
+    Record<string, { busy: boolean; error: string | null }>
+  >({});
+  const router = useRouter();
+  const backfillSet = new Set(backfillable);
 
   // Mirror filters into the URL (shareable + refresh-persistent) WITHOUT a
   // server round-trip — the server reads these same params on a fresh load.
@@ -310,6 +318,19 @@ export function DashboardVideos({
         };
       }),
     );
+  }
+
+  async function doGenerateTags(id: string) {
+    setGen((p) => ({ ...p, [id]: { busy: true, error: null } }));
+    const res = await generateTags(id);
+    if ("error" in res) {
+      setGen((p) => ({ ...p, [id]: { busy: false, error: res.error } }));
+      return;
+    }
+    // Success (tags written, or already present) — reload server data so the
+    // new tags + updated filters appear and the button drops away.
+    setGen((p) => ({ ...p, [id]: { busy: false, error: null } }));
+    router.refresh();
   }
 
   function toggle(setter: typeof setSelPos, slug: string) {
@@ -467,6 +488,23 @@ export function DashboardVideos({
             const cardTags = tagsEnabled
               ? rankTags(tagsByVideo[row.id] ?? [])
               : [];
+            const canBackfill = backfillSet.has(row.id);
+            const genInfo = gen[row.id];
+            const backfillButton = canBackfill ? (
+              <button
+                type="button"
+                disabled={genInfo?.busy}
+                onClick={() => doGenerateTags(row.id)}
+                className="frame-focus-ring min-h-[36px] rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
+              >
+                {genInfo?.busy ? "Generating tags…" : "Generate tags"}
+              </button>
+            ) : null;
+            const backfillError = genInfo?.error ? (
+              <span className="text-xs" style={{ color: "var(--danger)" }}>
+                {genInfo.error}
+              </span>
+            ) : null;
             return (
               <li
                 key={row.id}
@@ -513,8 +551,10 @@ export function DashboardVideos({
 
                     {/* Desktop: action in the content column. */}
                     {row.status !== "processing" && (
-                      <div className="mt-auto hidden items-center gap-3 pt-1 sm:flex">
+                      <div className="mt-auto hidden flex-wrap items-center gap-3 pt-1 sm:flex">
                         <ActionButtons row={row} onAnalyze={analyze} />
+                        {backfillButton}
+                        {backfillError}
                       </div>
                     )}
                   </div>
@@ -529,8 +569,10 @@ export function DashboardVideos({
                     </div>
                   )}
                   {row.status !== "processing" && (
-                    <div className="mt-3 flex items-center gap-3">
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
                       <ActionButtons row={row} onAnalyze={analyze} />
+                      {backfillButton}
+                      {backfillError}
                     </div>
                   )}
                 </div>

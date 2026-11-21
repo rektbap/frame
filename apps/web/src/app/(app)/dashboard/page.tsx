@@ -106,6 +106,21 @@ export default async function DashboardPage({
     filterOptions.techniques = toOptions(techVids);
   }
 
+  // Existing completed rolls analyzed before tagging (prompt v1) with no tags
+  // yet → offer a one-click backfill ("Generate tags").
+  let backfillable: string[] = [];
+  if (TAGS_ENABLED && videos.length > 0) {
+    const { data: v1jobs } = await supabase
+      .from("analysis_jobs")
+      .select("video_id")
+      .eq("status", "completed")
+      .eq("prompt_version", "v1");
+    const v1 = new Set((v1jobs ?? []).map((j) => j.video_id as string));
+    backfillable = videos
+      .filter((v) => v1.has(v.id) && (tagsByVideo[v.id]?.length ?? 0) === 0)
+      .map((v) => v.id);
+  }
+
   // Seed the client's filters from the URL (shareable links / refresh), keeping
   // only slugs the user actually has.
   const sp = await searchParams;
@@ -214,6 +229,7 @@ export default async function DashboardPage({
           filterOptions={filterOptions}
           initialPositions={initialPositions}
           initialTechniques={initialTechniques}
+          backfillable={backfillable}
         />
       )}
     </div>

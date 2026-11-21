@@ -27,6 +27,7 @@ type VideoView = {
 
 type ReportView = {
   id: string;
+  job_id: string;
   summary: string;
   athlete_profile_assumption: string | null;
   overall_pattern: string;
@@ -87,7 +88,7 @@ export default async function VideoReportPage({
   const { data: reportData } = await supabase
     .from("analysis_reports")
     .select(
-      "id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
+      "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
     )
     .eq("video_id", id)
     .order("created_at", { ascending: false })
@@ -132,6 +133,7 @@ export default async function VideoReportPage({
   // Library tags for this roll (only the reliable ones). RLS already limits to
   // the owner; one scoped query, no full-report fetch.
   let detailTags: RollTagLite[] = [];
+  let tagsAttempted = false;
   if (TAGS_ENABLED && report) {
     const { data: tagData } = await supabase
       .from("roll_tags")
@@ -139,6 +141,14 @@ export default async function VideoReportPage({
       .eq("video_id", id)
       .in("confidence", ["high", "medium"]);
     detailTags = (tagData ?? []) as RollTagLite[];
+    // Was a tag-capable analysis ever run for this roll? (v1 predates tagging,
+    // so a v1 roll with no tags should offer backfill, not claim "none found".)
+    const { data: jobRow } = await supabase
+      .from("analysis_jobs")
+      .select("prompt_version")
+      .eq("id", report.job_id)
+      .maybeSingle();
+    tagsAttempted = !!jobRow && jobRow.prompt_version !== "v1";
   }
 
   const { data: signed } = await supabase.storage
@@ -232,7 +242,9 @@ export default async function VideoReportPage({
             </div>
           </div>
 
-          {TAGS_ENABLED && <DetectedTags tags={detailTags} />}
+          {TAGS_ENABLED && (detailTags.length > 0 || tagsAttempted) && (
+            <DetectedTags tags={detailTags} />
+          )}
 
           <section className="mt-10">
             <h2 className="text-lg font-semibold tracking-tight text-ink">

@@ -129,3 +129,29 @@ ${bulletList(BJJ_FAILURE_CAUSES)}
 - Use BJJ-specific vocabulary appropriate for a blue/purple belt hobbyist.
 - Tailor the analysis to the athlete's stated goal above.${tagSection}`;
 }
+
+// Standalone tag-only prompt for backfilling existing rolls ("Generate tags"):
+// indexes positions/techniques across the whole video WITHOUT regenerating the
+// coaching report.
+export function buildTagOnlyPrompt(): string {
+  return `You are a conservative Brazilian jiu-jitsu (BJJ) video reviewer. Watch the attached video — a single sparring round (a "roll") — and index the positions and techniques you can actually SEE across the whole video.
+
+Return JSON ONLY — a single JSON object (no markdown, no commentary) of the form:
+{
+  ${TAG_SCHEMA_TEXT}
+}
+
+Allowed position slugs (use these exact strings, nothing else):
+${bulletList(POSITION_SLUGS)}
+
+Allowed technique slugs (use these exact strings, nothing else):
+${bulletList(TECHNIQUE_SLUGS)}
+
+Rules:
+- Use ONLY the slugs listed above. If an observation does not match a listed slug, omit it — never invent a slug.
+- Tagging a technique means it was attempted or visibly occurred; it does NOT claim it succeeded. Do not tag an outcome you cannot see.
+- List each distinct position/technique once. Pick its clearest moment for evidence_seconds.
+- evidence_seconds is a whole number of seconds from the START of this video, or null if you cannot locate it. Never guess a time.
+- Do not infer who the uploader is or attribute a tag to a specific person.
+- Zero tags is acceptable. Do not pad the list.`;
+}

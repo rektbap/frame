@@ -38,3 +38,29 @@ export async function getJob(jobId: string): Promise<JobResult> {
     return { error: "Network error while checking status." };
   }
 }
+
+export type GenerateTagsResult =
+  | { count: number }
+  | { alreadyTagged: true }
+  | { error: string };
+
+// Backfill library tags for an existing completed roll (server runs a tag-only
+// Gemini pass on the original video; the coaching report is untouched).
+export async function generateTags(
+  videoId: string,
+): Promise<GenerateTagsResult> {
+  try {
+    const res = await fetch("/api/tags", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ videoId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data?.error ?? "Could not generate tags." };
+    }
+    return data;
+  } catch {
+    return { error: "Network error while generating tags." };
+  }
+}
