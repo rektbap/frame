@@ -4,10 +4,25 @@ import {
   BJJ_FAILURE_CAUSES,
   BJJ_POSITIONS,
 } from "@frame/core/constants";
+import { POSITION_SLUGS, TECHNIQUE_SLUGS } from "@frame/core/taxonomy/tags";
+import { TAGS_ENABLED } from "@/lib/flags";
 
 // Bump this whenever the prompt changes; each job stores the version that
-// produced it (analysis_jobs.prompt_version).
-export const PROMPT_VERSION = "v1";
+// produced it (analysis_jobs.prompt_version). The tag-capable builder is "v2";
+// with the flag off the prompt is byte-for-byte the original "v1".
+export const PROMPT_VERSION = TAGS_ENABLED ? "v2" : "v1";
+
+// Shape of one full-roll library tag (detected_tags). Kept separate from the
+// report schema + repair pass so tag wording never affects report validation.
+export const TAG_SCHEMA_TEXT = `"detected_tags": [
+    {
+      "category": "position | technique",
+      "slug": "string — EXACTLY one slug from the lists below",
+      "confidence": "high | medium | low",
+      "evidence_seconds": "integer | null — whole seconds from the start of THIS video where it is visible; null if not locatable",
+      "evidence_note": "string | null — one short concrete visual observation"
+    }
+  ]`;
 
 // Shared by the analysis prompt and the repair pass so they never drift.
 export const REPORT_SCHEMA_TEXT = `{
@@ -54,6 +69,30 @@ export function buildAnalysisPrompt(input: {
   }
   const metadataBlock = metadata.length > 0 ? metadata.join("\n") : "- None provided.";
 
+  const tagSection = TAGS_ENABLED
+    ? `
+
+## Full-roll tags — "detected_tags" (separate from the 3 insights above)
+In the SAME JSON object, add a "detected_tags" array indexing every position and technique you can actually SEE anywhere across the whole video — not only the 3 moments above. This is a library index and is INDEPENDENT of the coaching insights: it must not change which 3 insights you chose.
+
+Each item:
+${TAG_SCHEMA_TEXT}
+
+Allowed position slugs (use these exact strings, nothing else):
+${bulletList(POSITION_SLUGS)}
+
+Allowed technique slugs (use these exact strings, nothing else):
+${bulletList(TECHNIQUE_SLUGS)}
+
+detected_tags rules:
+- Use ONLY the slugs listed above. If an observation does not match a listed slug, omit it — never invent a slug.
+- Tagging a technique means it was attempted or visibly occurred; it does NOT claim it succeeded. Do not tag an outcome you cannot see.
+- List each distinct position/technique once. Pick its clearest moment for evidence_seconds.
+- evidence_seconds is a whole number of seconds from the START of this video, or null if you cannot locate it. Never guess a time.
+- Do not infer who the uploader is or attribute a tag to a specific person.
+- Zero tags is acceptable. Do not pad the list.`
+    : "";
+
   return `You are a conservative Brazilian jiu-jitsu (BJJ) video reviewer. Analyze the attached video as a single BJJ sparring round (a "roll") from the perspective of the athlete who uploaded it.
 
 Return JSON ONLY — a single JSON object (not an array), no markdown, no code fences, no commentary outside the JSON.
@@ -70,7 +109,7 @@ Identify ONLY the 3 highest-leverage moments that most changed the round. Return
 Use approximate timestamps from the video's own clock (e.g. "1:12"). Classify each moment's position and event using ONLY the taxonomies below. For "likely_cause", prefer a term from the failure-cause list when one fits; otherwise describe the cause in the same conservative style.
 
 ## Output JSON schema
-${REPORT_SCHEMA_TEXT}
+${REPORT_SCHEMA_TEXT}${TAGS_ENABLED ? '\n\nThe SAME JSON object must also include a top-level "detected_tags" array — see "Full-roll tags" below.' : ""}
 
 ## Positions taxonomy
 ${bulletList(BJJ_POSITIONS)}
@@ -88,5 +127,5 @@ ${bulletList(BJJ_FAILURE_CAUSES)}
 - Prefer "likely" language when uncertain. Do not claim certainty when visibility is poor.
 - Do not overpraise the athlete. Be direct and technical.
 - Use BJJ-specific vocabulary appropriate for a blue/purple belt hobbyist.
-- Tailor the analysis to the athlete's stated goal above.`;
+- Tailor the analysis to the athlete's stated goal above.${tagSection}`;
 }

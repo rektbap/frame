@@ -1,6 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analyzeVideo, describeError, withRetry } from "@/lib/gemini/analyze";
 import { validateReport } from "@/lib/gemini/report";
+import { extractTags } from "@/lib/gemini/tags";
+import { PROMPT_VERSION } from "@/lib/gemini/prompt";
+import { TAG_TAXONOMY_VERSION } from "@frame/core/taxonomy/tags";
+import { TAGS_ENABLED } from "@/lib/flags";
 
 // Orchestrates one analysis run in the background (not awaited by the route):
 // download the video → Gemini pipeline → validate (with one repair pass) →
@@ -118,6 +122,36 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         processing_ms: Date.now() - startedAt,
       })
       .eq("id", jobId);
+
+    // Full-roll library tags — additive and best-effort. Parsed from the SAME
+    // response (no extra Gemini call) and written AFTER the job is completed, in
+    // its own try/catch, so a tag failure can never fail an already-saved
+    // report. Gated by the feature flag for easy rollback.
+    if (TAGS_ENABLED) {
+      try {
+        const tags = extractTags(rawResponse);
+        // Idempotent replace of this video's tag set.
+        await admin.from("roll_tags").delete().eq("video_id", videoId);
+        if (tags.length > 0) {
+          await admin.from("roll_tags").insert(
+            tags.map((t) => ({
+              video_id: videoId,
+              user_id: video.user_id,
+              category: t.category,
+              slug: t.slug,
+              confidence: t.confidence,
+              evidence_seconds: t.evidence_seconds,
+              evidence_note: t.evidence_note,
+              source_job_id: jobId,
+              taxonomy_version: TAG_TAXONOMY_VERSION,
+              prompt_version: PROMPT_VERSION,
+            })),
+          );
+        }
+      } catch {
+        // Tags are additive; a failure here must never touch the saved report.
+      }
+    }
   } catch (err) {
     const message = describeError(err) || "Analysis failed.";
     await admin
