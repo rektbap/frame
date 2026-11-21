@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
 import { failIfStale, STALE_JOB_MESSAGE } from "@/lib/jobs/stale";
-import type { VideoRow } from "@frame/core/types";
+import { TAGS_ENABLED } from "@/lib/flags";
+import type {
+  VideoRow,
+  RollTagLite,
+  TagFilterOption,
+} from "@frame/core/types";
 
 const BELT_STRIPE =
   "linear-gradient(90deg,#222b34 0 28%,var(--frame-logo-red) 28% 89%,#f6f3ee 89%)";
@@ -12,7 +17,11 @@ const BELT_STRIPE =
 const ACCENT_CTA =
   "frame-focus-ring inline-flex w-fit items-center rounded-[var(--round-control)] px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -66,6 +75,47 @@ export default async function DashboardPage() {
     }
   }
 
+  // Library tags (only when enabled). One RLS-scoped query — never fetches full
+  // reports. Group per video for the card chips, and build the filter menus with
+  // a per-slug count of how many of the user's rolls contain it. Only reliable
+  // (high/medium) tags reach the UI.
+  const tagsByVideo: Record<string, RollTagLite[]> = {};
+  const filterOptions: {
+    positions: TagFilterOption[];
+    techniques: TagFilterOption[];
+  } = { positions: [], techniques: [] };
+  if (TAGS_ENABLED && videos.length > 0) {
+    const { data: tagRows } = await supabase
+      .from("roll_tags")
+      .select("video_id, category, slug, confidence, evidence_seconds")
+      .in("confidence", ["high", "medium"]);
+    const posVids = new Map<string, Set<string>>();
+    const techVids = new Map<string, Set<string>>();
+    for (const t of (tagRows ?? []) as RollTagLite[]) {
+      (tagsByVideo[t.video_id] ??= []).push(t);
+      const m = t.category === "position" ? posVids : techVids;
+      const set = m.get(t.slug) ?? new Set<string>();
+      set.add(t.video_id);
+      m.set(t.slug, set);
+    }
+    const toOptions = (m: Map<string, Set<string>>): TagFilterOption[] =>
+      [...m.entries()]
+        .map(([slug, vids]) => ({ slug, count: vids.size }))
+        .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+    filterOptions.positions = toOptions(posVids);
+    filterOptions.techniques = toOptions(techVids);
+  }
+
+  // Seed the client's filters from the URL (shareable links / refresh), keeping
+  // only slugs the user actually has.
+  const sp = await searchParams;
+  const parseParam = (v: string | string[] | undefined): string[] =>
+    (Array.isArray(v) ? v.join(",") : (v ?? "")).split(",").filter(Boolean);
+  const posSlugs = new Set(filterOptions.positions.map((o) => o.slug));
+  const techSlugs = new Set(filterOptions.techniques.map((o) => o.slug));
+  const initialPositions = parseParam(sp.pos).filter((s) => posSlugs.has(s));
+  const initialTechniques = parseParam(sp.tech).filter((s) => techSlugs.has(s));
+
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
       {/* Intro band */}
@@ -77,14 +127,15 @@ export default async function DashboardPage() {
               className="h-1.5 w-[22px] shrink-0 rounded-[1px]"
               style={{ background: BELT_STRIPE }}
             />
-            Your film room
+            {TAGS_ENABLED ? "Your film room / Roll library" : "Your film room"}
           </p>
           <h1 className="mt-2.5 text-[32px] font-bold leading-tight tracking-tight text-ink">
             Your rolls
           </h1>
           <p className="mt-1 text-sm text-secondary">
-            Upload a sparring clip and review the moments that changed the
-            round.
+            {TAGS_ENABLED
+              ? "Find your rounds by position or technique."
+              : "Upload a sparring clip and review the moments that changed the round."}
           </p>
         </div>
         <Link
@@ -155,7 +206,15 @@ export default async function DashboardPage() {
       )}
 
       {!error && videos.length > 0 && (
-        <DashboardVideos initialVideos={videos} thumbnailUrls={thumbUrls} />
+        <DashboardVideos
+          initialVideos={videos}
+          thumbnailUrls={thumbUrls}
+          tagsEnabled={TAGS_ENABLED}
+          tagsByVideo={tagsByVideo}
+          filterOptions={filterOptions}
+          initialPositions={initialPositions}
+          initialTechniques={initialTechniques}
+        />
       )}
     </div>
   );
