@@ -1,5 +1,4 @@
-import { tagLabel } from "@frame/core/taxonomy/tags";
-import type { RollTagLite } from "@frame/core/types";
+import type { EffectiveTagLite } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
 
 // Neutral pill: raised surface, line border, category SHAPE icon (not hue).
@@ -54,16 +53,16 @@ export function TagOverflow({
 // A roll card's tag row: up to 3 ranked chips on desktop, 2 on mobile, plus a
 // neutral +N. The 3rd chip and the two overflow counts are toggled purely with
 // CSS at the sm breakpoint (no JS / no layout flash).
-export function CardTagRow({ tags }: { tags: RollTagLite[] }) {
+export function CardTagRow({ tags }: { tags: EffectiveTagLite[] }) {
   const total = tags.length;
   if (total === 0) return null;
   return (
     <div className="flex items-center gap-1.5 overflow-hidden">
       {tags.slice(0, 3).map((t, i) => (
         <TagChip
-          key={`${t.category}:${t.slug}`}
+          key={`${t.category}:${t.key}`}
           category={t.category}
-          label={tagLabel(t.slug)}
+          label={t.label}
           className={i === 2 ? "hidden sm:inline-flex" : "inline-flex"}
         />
       ))}

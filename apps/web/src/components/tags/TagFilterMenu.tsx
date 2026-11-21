@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { tagLabel } from "@frame/core/taxonomy/tags";
 import type { TagFilterOption } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
 
@@ -50,7 +49,7 @@ export function TagFilterMenu({
   const count = selected.size;
   const q = query.trim().toLowerCase();
   const filtered = q
-    ? options.filter((o) => tagLabel(o.slug).toLowerCase().includes(q))
+    ? options.filter((o) => o.label.toLowerCase().includes(q))
     : options;
 
   const disabled = options.length === 0;
@@ -136,14 +135,14 @@ export function TagFilterMenu({
               </li>
             )}
             {filtered.map((o) => {
-              const on = selected.has(o.slug);
+              const on = selected.has(o.key);
               return (
-                <li key={o.slug}>
+                <li key={o.key}>
                   <button
                     type="button"
                     role="option"
                     aria-selected={on}
-                    onClick={() => onToggle(o.slug)}
+                    onClick={() => onToggle(o.key)}
                     className="frame-focus-ring flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[var(--round-control)] px-2 py-1.5 text-left text-sm text-secondary transition-colors hover:bg-surface-hover hover:text-ink"
                   >
                     <span className="inline-flex items-center gap-2.5">
@@ -177,7 +176,7 @@ export function TagFilterMenu({
                         )}
                       </span>
                       <span className={on ? "text-ink" : undefined}>
-                        {tagLabel(o.slug)}
+                        {o.label}
                       </span>
                     </span>
                     <span className="text-xs text-muted">{o.count}</span>

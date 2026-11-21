@@ -8,17 +8,15 @@ import { TagFilterMenu } from "@/components/tags/TagFilterMenu";
 import { CardTagRow } from "@/components/tags/TagChip";
 import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@frame/core/constants";
 import { cap } from "@frame/core/format";
-import { tagLabel } from "@frame/core/taxonomy/tags";
 import { getJob, startAnalysis, generateTags } from "@/lib/jobs/client";
 import type {
   JobRow,
   VideoRow,
-  RollTagLite,
+  EffectiveTagLite,
   TagFilterOption,
 } from "@frame/core/types";
 
 const POLL_MS = 3000;
-const CONF_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
 
 type Row = {
   id: string;
@@ -84,17 +82,15 @@ function formatDate(iso: string): string {
   });
 }
 
-// Deterministic significance order for the (few) chips a card shows: more
-// reliable first, then tags with a real evidence timecode, then alphabetical.
-function rankTags(tags: RollTagLite[]): RollTagLite[] {
+// Deterministic order for the (few) chips a card shows: tags with a real
+// evidence timecode first, then alphabetical by label.
+function rankTags(tags: EffectiveTagLite[]): EffectiveTagLite[] {
   return [...tags].sort((a, b) => {
-    const c = (CONF_RANK[b.confidence] ?? 0) - (CONF_RANK[a.confidence] ?? 0);
-    if (c) return c;
     const e =
       (b.evidence_seconds != null ? 1 : 0) -
       (a.evidence_seconds != null ? 1 : 0);
     if (e) return e;
-    return tagLabel(a.slug).localeCompare(tagLabel(b.slug));
+    return a.label.localeCompare(b.label);
   });
 }
 
@@ -220,7 +216,7 @@ export function DashboardVideos({
   initialVideos: VideoRow[];
   thumbnailUrls: Record<string, string | null>;
   tagsEnabled?: boolean;
-  tagsByVideo?: Record<string, RollTagLite[]>;
+  tagsByVideo?: Record<string, EffectiveTagLite[]>;
   filterOptions?: { positions: TagFilterOption[]; techniques: TagFilterOption[] };
   initialPositions?: string[];
   initialTechniques?: string[];
@@ -345,18 +341,23 @@ export function DashboardVideos({
   const hasFilters = selPos.size > 0 || selTech.size > 0;
   const q = search.trim().toLowerCase();
 
+  // key -> label, for rendering active-filter chips.
+  const labelByKey = new Map<string, string>();
+  for (const o of [...filterOptions.positions, ...filterOptions.techniques]) {
+    labelByKey.set(o.key, o.label);
+  }
+
   const visible = rows.filter((row) => {
     const tags = tagsByVideo[row.id] ?? [];
     if (hasFilters) {
-      const slugs = new Set(tags.map((t) => t.slug));
-      for (const p of selPos) if (!slugs.has(p)) return false;
-      for (const t of selTech) if (!slugs.has(t)) return false;
+      const keys = new Set(tags.map((t) => t.key));
+      for (const p of selPos) if (!keys.has(p)) return false;
+      for (const t of selTech) if (!keys.has(t)) return false;
     }
     if (q) {
       const inTitle = row.title.toLowerCase().includes(q);
       const inTags = tags.some(
-        (t) =>
-          t.slug.includes(q) || tagLabel(t.slug).toLowerCase().includes(q),
+        (t) => t.key.includes(q) || t.label.toLowerCase().includes(q),
       );
       if (!inTitle && !inTags) return false;
     }
@@ -428,18 +429,18 @@ export function DashboardVideos({
                 {hasFilters && (
                   <span className="text-xs text-muted">Filters:</span>
                 )}
-                {[...selPos].map((slug) => (
+                {[...selPos].map((key) => (
                   <ActiveFilterChip
-                    key={slug}
-                    label={tagLabel(slug)}
-                    onRemove={() => toggle(setSelPos, slug)}
+                    key={key}
+                    label={labelByKey.get(key) ?? key}
+                    onRemove={() => toggle(setSelPos, key)}
                   />
                 ))}
-                {[...selTech].map((slug) => (
+                {[...selTech].map((key) => (
                   <ActiveFilterChip
-                    key={slug}
-                    label={tagLabel(slug)}
-                    onRemove={() => toggle(setSelTech, slug)}
+                    key={key}
+                    label={labelByKey.get(key) ?? key}
+                    onRemove={() => toggle(setSelTech, key)}
                   />
                 ))}
                 {hasFilters && (

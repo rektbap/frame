@@ -7,3 +7,9 @@
 // Note: a cache-reused redeploy can keep the old inlined value; a fresh build
 // (new commit or "Redeploy" with build cache off) re-bakes it.
 export const TAGS_ENABLED = process.env.NEXT_PUBLIC_TAGS_ENABLED === "true";
+
+// Library editing: user tag corrections (hide/add) + AI/editable roll titles.
+// Default off; when off the app shows raw AI tags and no title generation/UI,
+// exactly as before. Gating + rollback work like TAGS_ENABLED (see note above).
+export const LIBRARY_EDITING =
+  process.env.NEXT_PUBLIC_LIBRARY_EDITING === "true";

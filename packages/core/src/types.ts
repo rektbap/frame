@@ -29,6 +29,18 @@ export type RollTagLite = {
   evidence_seconds: number | null;
 };
 
-// A distinct tag slug present in the user's library, with how many of their
+// The user-visible tag after edits: an AI tag (kept/hidden) or a user-added
+// taxonomy/custom tag. `key` is the normalized identity used for filter/dedup
+// (canonical slug, or a normalized custom label); `slug` is null for custom.
+export type EffectiveTagLite = {
+  category: "position" | "technique";
+  key: string;
+  slug: string | null;
+  label: string;
+  evidence_seconds: number | null;
+  source: "ai" | "user";
+};
+
+// A distinct effective tag present in the user's library, with how many of their
 // rolls contain it — used to populate the dashboard filter menus.
-export type TagFilterOption = { slug: string; count: number };
+export type TagFilterOption = { key: string; label: string; count: number };

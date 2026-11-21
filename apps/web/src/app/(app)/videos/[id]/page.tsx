@@ -11,8 +11,12 @@ import {
   type ReportInsightView,
 } from "@/components/InsightCard";
 import { DetectedTags } from "@/components/tags/DetectedTags";
-import { TAGS_ENABLED } from "@/lib/flags";
-import type { RollTagLite } from "@frame/core/types";
+import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
+import {
+  effectiveTagsFor,
+  type RawOverride,
+} from "@/lib/videos/effectiveTags";
+import type { RollTagLite, EffectiveTagLite } from "@frame/core/types";
 
 type VideoView = {
   id: string;
@@ -132,7 +136,7 @@ export default async function VideoReportPage({
 
   // Library tags for this roll (only the reliable ones). RLS already limits to
   // the owner; one scoped query, no full-report fetch.
-  let detailTags: RollTagLite[] = [];
+  let detailTags: EffectiveTagLite[] = [];
   let tagsAttempted = false;
   if (TAGS_ENABLED && report) {
     const { data: tagData } = await supabase
@@ -140,7 +144,16 @@ export default async function VideoReportPage({
       .select("video_id, category, slug, confidence, evidence_seconds")
       .eq("video_id", id)
       .in("confidence", ["high", "medium"]);
-    detailTags = (tagData ?? []) as RollTagLite[];
+    const aiRows = (tagData ?? []) as RollTagLite[];
+    let overrideRows: RawOverride[] = [];
+    if (LIBRARY_EDITING) {
+      const { data: ovData } = await supabase
+        .from("user_tag_overrides")
+        .select("category, action, normalized_key, slug, label, is_custom")
+        .eq("video_id", id);
+      overrideRows = (ovData ?? []) as RawOverride[];
+    }
+    detailTags = effectiveTagsFor(aiRows, overrideRows);
     // Was a tag-capable analysis ever run for this roll? (v1 predates tagging,
     // so a v1 roll with no tags should offer backfill, not claim "none found".)
     const { data: jobRow } = await supabase

@@ -1,8 +1,7 @@
 "use client";
 
 import { secondsToTimecode } from "@frame/core/format";
-import { tagLabel } from "@frame/core/taxonomy/tags";
-import type { RollTagLite } from "@frame/core/types";
+import type { EffectiveTagLite } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
 
 // Full tag index for a roll: every reliable distinct tag, grouped by category.
@@ -10,23 +9,19 @@ import { TagCategoryIcon } from "@/components/tags/TagIcons";
 // window "frame:seek" event SeekTimecode uses — no player changes). Tags
 // describe the whole video and are separate from the 3 coaching insights.
 
-const CONF_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
-
-// Seekable tags first (most useful), then more reliable, then alphabetical.
-function sortGroup(tags: RollTagLite[]): RollTagLite[] {
+// Seekable tags first (most useful), then alphabetical by label.
+function sortGroup(tags: EffectiveTagLite[]): EffectiveTagLite[] {
   return [...tags].sort((a, b) => {
     const e =
       (b.evidence_seconds != null ? 1 : 0) -
       (a.evidence_seconds != null ? 1 : 0);
     if (e) return e;
-    const c = (CONF_RANK[b.confidence] ?? 0) - (CONF_RANK[a.confidence] ?? 0);
-    if (c) return c;
-    return tagLabel(a.slug).localeCompare(tagLabel(b.slug));
+    return a.label.localeCompare(b.label);
   });
 }
 
-function DetailTag({ tag }: { tag: RollTagLite }) {
-  const label = tagLabel(tag.slug);
+function DetailTag({ tag }: { tag: EffectiveTagLite }) {
+  const label = tag.label;
   if (tag.evidence_seconds != null) {
     const seconds = tag.evidence_seconds;
     const tc = secondsToTimecode(seconds);
@@ -60,7 +55,7 @@ function TagGroup({
 }: {
   label: string;
   category: "position" | "technique";
-  tags: RollTagLite[];
+  tags: EffectiveTagLite[];
 }) {
   if (tags.length === 0) return null;
   return (
@@ -75,14 +70,14 @@ function TagGroup({
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {sortGroup(tags).map((t) => (
-          <DetailTag key={`${t.category}:${t.slug}`} tag={t} />
+          <DetailTag key={`${t.category}:${t.key}`} tag={t} />
         ))}
       </div>
     </div>
   );
 }
 
-export function DetectedTags({ tags }: { tags: RollTagLite[] }) {
+export function DetectedTags({ tags }: { tags: EffectiveTagLite[] }) {
   const positions = tags.filter((t) => t.category === "position");
   const techniques = tags.filter((t) => t.category === "technique");
   const total = positions.length + techniques.length;

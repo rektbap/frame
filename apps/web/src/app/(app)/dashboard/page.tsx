@@ -4,10 +4,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
 import { failIfStale, STALE_JOB_MESSAGE } from "@/lib/jobs/stale";
-import { TAGS_ENABLED } from "@/lib/flags";
+import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
+import {
+  effectiveTagsFor,
+  type RawOverride,
+} from "@/lib/videos/effectiveTags";
 import type {
   VideoRow,
   RollTagLite,
+  EffectiveTagLite,
   TagFilterOption,
 } from "@frame/core/types";
 
@@ -79,7 +84,10 @@ export default async function DashboardPage({
   // reports. Group per video for the card chips, and build the filter menus with
   // a per-slug count of how many of the user's rolls contain it. Only reliable
   // (high/medium) tags reach the UI.
-  const tagsByVideo: Record<string, RollTagLite[]> = {};
+  // Effective library tags per roll = reliable AI tags with the owner's edits
+  // (hide/add) applied when editing is enabled. Filter menus are built from the
+  // effective set, so hidden tags never appear and user-added tags do.
+  const tagsByVideo: Record<string, EffectiveTagLite[]> = {};
   const filterOptions: {
     positions: TagFilterOption[];
     techniques: TagFilterOption[];
@@ -89,19 +97,43 @@ export default async function DashboardPage({
       .from("roll_tags")
       .select("video_id, category, slug, confidence, evidence_seconds")
       .in("confidence", ["high", "medium"]);
-    const posVids = new Map<string, Set<string>>();
-    const techVids = new Map<string, Set<string>>();
+    const aiByVideo: Record<string, RollTagLite[]> = {};
     for (const t of (tagRows ?? []) as RollTagLite[]) {
-      (tagsByVideo[t.video_id] ??= []).push(t);
-      const m = t.category === "position" ? posVids : techVids;
-      const set = m.get(t.slug) ?? new Set<string>();
-      set.add(t.video_id);
-      m.set(t.slug, set);
+      (aiByVideo[t.video_id] ??= []).push(t);
     }
-    const toOptions = (m: Map<string, Set<string>>): TagFilterOption[] =>
+
+    const ovByVideo: Record<string, RawOverride[]> = {};
+    if (LIBRARY_EDITING) {
+      const { data: ovRows } = await supabase
+        .from("user_tag_overrides")
+        .select(
+          "video_id, category, action, normalized_key, slug, label, is_custom",
+        );
+      for (const o of (ovRows ?? []) as (RawOverride & { video_id: string })[]) {
+        (ovByVideo[o.video_id] ??= []).push(o);
+      }
+    }
+
+    const counts = (): Map<string, { label: string; vids: Set<string> }> =>
+      new Map();
+    const posVids = counts();
+    const techVids = counts();
+    for (const v of videos) {
+      const eff = effectiveTagsFor(aiByVideo[v.id] ?? [], ovByVideo[v.id] ?? []);
+      if (eff.length > 0) tagsByVideo[v.id] = eff;
+      for (const t of eff) {
+        const m = t.category === "position" ? posVids : techVids;
+        const entry = m.get(t.key) ?? { label: t.label, vids: new Set<string>() };
+        entry.vids.add(v.id);
+        m.set(t.key, entry);
+      }
+    }
+    const toOptions = (
+      m: Map<string, { label: string; vids: Set<string> }>,
+    ): TagFilterOption[] =>
       [...m.entries()]
-        .map(([slug, vids]) => ({ slug, count: vids.size }))
-        .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+        .map(([key, { label, vids }]) => ({ key, label, count: vids.size }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     filterOptions.positions = toOptions(posVids);
     filterOptions.techniques = toOptions(techVids);
   }
@@ -126,10 +158,10 @@ export default async function DashboardPage({
   const sp = await searchParams;
   const parseParam = (v: string | string[] | undefined): string[] =>
     (Array.isArray(v) ? v.join(",") : (v ?? "")).split(",").filter(Boolean);
-  const posSlugs = new Set(filterOptions.positions.map((o) => o.slug));
-  const techSlugs = new Set(filterOptions.techniques.map((o) => o.slug));
-  const initialPositions = parseParam(sp.pos).filter((s) => posSlugs.has(s));
-  const initialTechniques = parseParam(sp.tech).filter((s) => techSlugs.has(s));
+  const posKeys = new Set(filterOptions.positions.map((o) => o.key));
+  const techKeys = new Set(filterOptions.techniques.map((o) => o.key));
+  const initialPositions = parseParam(sp.pos).filter((s) => posKeys.has(s));
+  const initialTechniques = parseParam(sp.tech).filter((s) => techKeys.has(s));
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
