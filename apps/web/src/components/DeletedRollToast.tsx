@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { FeedbackToast } from "@/components/FeedbackToast";
 
 // Shows the "Roll deleted." toast once after a delete redirects to /dashboard
@@ -8,6 +9,7 @@ import { FeedbackToast } from "@/components/FeedbackToast";
 // Rendered at the page level so it works even when the deleted roll was the last
 // one (the empty state replaces the list).
 export function DeletedRollToast({ show }: { show: boolean }) {
+  const t = useTranslations("deleteRoll");
   const [open, setOpen] = useState(show);
 
   useEffect(() => {
@@ -27,5 +29,5 @@ export function DeletedRollToast({ show }: { show: boolean }) {
   }, [show]);
 
   if (!open) return null;
-  return <FeedbackToast message="Roll deleted." onDone={() => setOpen(false)} />;
+  return <FeedbackToast message={t("toast")} onDone={() => setOpen(false)} />;
 }

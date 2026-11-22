@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { TagFilterOption } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
 
@@ -20,10 +21,12 @@ export function TagFilterMenu({
   selected: Set<string>;
   onToggle: (slug: string) => void;
 }) {
+  const t = useTranslations("library");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const lower = label.toLowerCase();
 
   useEffect(() => {
     if (!open) return;
@@ -122,8 +125,8 @@ export function TagFilterMenu({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${label.toLowerCase()}…`}
-                aria-label={`Search ${label.toLowerCase()}`}
+                placeholder={t("searchInMenu", { label: lower })}
+                aria-label={t("searchInMenuAria", { label: lower })}
                 className="frame-focus-ring h-9 w-full rounded-[var(--round-control)] border border-line bg-surface-sunken px-3 text-sm text-ink outline-none placeholder:text-muted"
               />
             </div>
@@ -131,7 +134,7 @@ export function TagFilterMenu({
           <ul className="max-h-[256px] overflow-auto p-1.5">
             {filtered.length === 0 && (
               <li className="px-2.5 py-2 text-xs text-muted">
-                No matching {label.toLowerCase()}.
+                {t("noMatchingIn", { label: lower })}
               </li>
             )}
             {filtered.map((o) => {

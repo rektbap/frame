@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { updateTitle } from "@/lib/videos/titleActions";
 import { TITLE_MAX } from "@frame/core/schema/titles";
 import {
@@ -23,6 +24,7 @@ export function EditableRollTitle({
   source: TitleSource;
 }) {
   const router = useRouter();
+  const t = useTranslations("title");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [editing, setEditing] = useState(false);
@@ -52,7 +54,7 @@ export function EditableRollTitle({
   async function save() {
     const next = value.trim();
     if (!next) {
-      setError("Add a title for this roll.");
+      setError(t("addError"));
       return;
     }
     if (next === title) {
@@ -64,7 +66,7 @@ export function EditableRollTitle({
     const res = await updateTitle({ videoId, title: next });
     setSaving(false);
     if (res.error || !res.title) {
-      setError(res.error ?? "Could not save your title.");
+      setError(t("saveError"));
       return;
     }
     setEditing(false);
@@ -81,7 +83,7 @@ export function EditableRollTitle({
           <button
             type="button"
             onClick={startEdit}
-            aria-label="Edit title"
+            aria-label={t("editTitle")}
             className="frame-focus-ring mt-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-muted transition-colors hover:border-line-strong hover:text-ink"
           >
             <svg
@@ -114,7 +116,7 @@ export function EditableRollTitle({
           value={value}
           maxLength={TITLE_MAX}
           disabled={saving}
-          aria-label="Roll title"
+          aria-label={t("rollTitle")}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -138,7 +140,7 @@ export function EditableRollTitle({
               color: "var(--frame-on-accent)",
             }}
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("saving") : t("save")}
           </button>
           <button
             type="button"
@@ -146,13 +148,13 @@ export function EditableRollTitle({
             disabled={saving}
             className="frame-focus-ring min-h-[44px] rounded-[var(--round-control)] border border-line px-4 text-sm font-medium text-secondary hover:text-ink disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       </div>
       <p className="mt-1.5 text-xs text-muted">
-        Use a title you&apos;ll recognize later · {TITLE_MAX} characters maximum
-        {remaining <= 12 ? ` · ${remaining} left` : ""}
+        {t("counterHint", { max: TITLE_MAX })}
+        {remaining <= 12 ? t("counterLeft", { n: remaining }) : ""}
       </p>
       {error && (
         <p className="mt-1.5 text-xs" style={{ color: "var(--danger)" }}>

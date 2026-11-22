@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations, useLocale } from "next-intl";
 import {
   canonicalTag,
   tagLabel,
@@ -38,8 +39,6 @@ type AddedTag = {
 
 const catKey = (c: Category, k: string) => `${c}:${k}`;
 
-const DISCARD_MSG = "Discard your tag changes?";
-
 function ManagedChip({
   label,
   source,
@@ -51,11 +50,12 @@ function ManagedChip({
   onRemove: () => void;
   removeLabel: string;
 }) {
+  const t = useTranslations("tags");
   return (
     <span className="inline-flex items-center gap-1.5 rounded-[var(--round-chip)] border border-line bg-surface-sunken py-1 pl-3 pr-1 text-sm text-secondary">
       {label}
       <span className="text-[10px] uppercase tracking-wide text-muted">
-        {source === "ai" ? "AI" : "You"}
+        {source === "ai" ? t("sourceAi") : t("sourceYou")}
       </span>
       <button
         type="button"
@@ -89,6 +89,8 @@ export function TagManagerDialog({
   onClose: () => void;
   onSaved: (message: string, tone?: "neutral" | "error") => void;
 }) {
+  const t = useTranslations("tags");
+  const locale = useLocale() as "en" | "fr";
   const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -127,7 +129,7 @@ export function TagManagerDialog({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (dirtyRef.current && !window.confirm(DISCARD_MSG)) return;
+        if (dirtyRef.current && !window.confirm(t("discard"))) return;
         onClose();
         return;
       }
@@ -154,7 +156,7 @@ export function TagManagerDialog({
       document.body.style.overflow = prevOverflow;
       restoreFocusRef.current?.focus?.();
     };
-  }, [onClose]);
+  }, [onClose, t]);
 
   const shownAi = aiTags.filter((t) => !hidden.has(catKey(t.category, t.slug)));
   const removedAi = aiTags.filter((t) => hidden.has(catKey(t.category, t.slug)));
@@ -197,7 +199,13 @@ export function TagManagerDialog({
     if (presentKeys.has(k)) return;
     setAdded((prev) => [
       ...prev,
-      { category: addCat, key: slug, slug, label: tagLabel(slug), isCustom: false },
+      {
+        category: addCat,
+        key: slug,
+        slug,
+        label: tagLabel(slug, locale),
+        isCustom: false,
+      },
     ]);
     setQuery("");
   }
@@ -217,7 +225,7 @@ export function TagManagerDialog({
   // Guarded close for accidental dismissals (backdrop / ✕). The explicit Cancel
   // button discards directly — that's its job — so it doesn't route through here.
   function requestClose() {
-    if (dirtyRef.current && !window.confirm(DISCARD_MSG)) return;
+    if (dirtyRef.current && !window.confirm(t("discard"))) return;
     onClose();
   }
 
@@ -235,11 +243,11 @@ export function TagManagerDialog({
     });
     setSaving(false);
     if (res.error) {
-      onSaved(res.error, "error");
+      onSaved(t("editorError"), "error");
       return;
     }
     onClose();
-    onSaved("Tags updated.");
+    onSaved(t("updated"));
     router.refresh();
   }
 
@@ -254,7 +262,7 @@ export function TagManagerDialog({
         !presentKeys.has(catKey(addCat, s)) &&
         !hidden.has(catKey(addCat, s)),
     )
-    .map((s) => ({ slug: s, label: tagLabel(s) }))
+    .map((s) => ({ slug: s, label: tagLabel(s, locale) }))
     .filter(
       (o) =>
         !q ||
@@ -267,10 +275,14 @@ export function TagManagerDialog({
     !aliasMatch &&
     !presentKeys.has(catKey(addCat, normalizeCustomLabel(query)));
 
-  const groups: { label: string; category: Category }[] = [
-    { label: "Positions", category: "position" },
-    { label: "Techniques", category: "technique" },
-  ];
+  const groups: { labelKey: "positions" | "techniques"; category: Category }[] =
+    [
+      { labelKey: "positions", category: "position" },
+      { labelKey: "techniques", category: "technique" },
+    ];
+  const addCatLabel = t(
+    addCat === "position" ? "categoryPositions" : "categoryTechniques",
+  );
 
   return (
     <div
@@ -294,17 +306,16 @@ export function TagManagerDialog({
               id="tag-editor-title"
               className="text-lg font-semibold tracking-tight text-ink"
             >
-              Edit roll tags
+              {t("editorTitle")}
             </h2>
             <p className="mt-1 text-sm text-secondary">
-              Keep your library accurate. Your changes won&apos;t be overwritten
-              by future analysis.
+              {t("editorSubtitle")}
             </p>
           </div>
           <button
             type="button"
             onClick={requestClose}
-            aria-label="Close tag editor"
+            aria-label={t("editorClose")}
             className="frame-focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-muted hover:text-ink"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -347,10 +358,10 @@ export function TagManagerDialog({
                     className="h-3.5 w-3.5"
                     aria-hidden="true"
                   />
-                  {g.label}
+                  {t(g.labelKey)}
                 </p>
                 {chips.length === 0 ? (
-                  <p className="text-sm text-muted">None.</p>
+                  <p className="text-sm text-muted">{t("none")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {chips.map((c) => (
@@ -370,7 +381,7 @@ export function TagManagerDialog({
 
           {/* Add a tag */}
           <div className="mt-6 border-t border-line pt-5">
-            <p className="text-sm font-semibold text-ink">+ Add a missing tag</p>
+            <p className="text-sm font-semibold text-ink">{t("addMissing")}</p>
             <div className="mt-3 inline-flex rounded-[10px] border border-line p-1">
               {groups.map((g) => (
                 <button
@@ -388,7 +399,7 @@ export function TagManagerDialog({
                       : { color: "var(--secondary)" }
                   }
                 >
-                  {g.label}
+                  {t(g.labelKey)}
                 </button>
               ))}
             </div>
@@ -396,8 +407,8 @@ export function TagManagerDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               maxLength={40}
-              placeholder={`Search ${g0(addCat)}, or type a custom tag…`}
-              aria-label={`Search ${g0(addCat)} or create a custom tag`}
+              placeholder={t("editorSearch", { category: addCatLabel })}
+              aria-label={t("editorSearchAria", { category: addCatLabel })}
               className="frame-focus-ring mt-3 h-11 w-full rounded-[10px] border border-line bg-surface-sunken px-3.5 text-sm text-ink outline-none placeholder:text-muted"
             />
             <ul className="mt-2 flex flex-col gap-1.5">
@@ -409,7 +420,9 @@ export function TagManagerDialog({
                     className="frame-focus-ring flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[9px] border border-line bg-surface-sunken px-3.5 text-left text-sm text-ink hover:border-line-strong"
                   >
                     {o.label}
-                    <span style={{ color: "var(--frame-accent)" }}>+ Add</span>
+                    <span style={{ color: "var(--frame-accent)" }}>
+                      {t("add")}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -420,16 +433,16 @@ export function TagManagerDialog({
                     onClick={() => addCustom(query)}
                     className="frame-focus-ring flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[9px] border border-dashed border-line-strong bg-surface-sunken px-3.5 text-left text-sm text-ink"
                   >
-                    Create custom “{query.trim()}”
-                    <span style={{ color: "var(--frame-accent)" }}>+ Add</span>
+                    {t("createCustom", { query: query.trim() })}
+                    <span style={{ color: "var(--frame-accent)" }}>
+                      {t("add")}
+                    </span>
                   </button>
                 </li>
               )}
               {options.length === 0 && !canOfferCustom && (
                 <li className="px-1 py-2 text-xs text-muted">
-                  {q
-                    ? "No matching tags. Type at least 2 characters to create a custom one."
-                    : "All known tags for this category are already on the roll."}
+                  {q ? t("noMatchCreate") : t("allKnown")}
                 </li>
               )}
             </ul>
@@ -444,24 +457,25 @@ export function TagManagerDialog({
                 className="frame-focus-ring text-sm text-muted hover:text-ink"
                 aria-expanded={showRemoved}
               >
-                {showRemoved ? "▾" : "▸"} Removed AI tags ({removedAi.length})
+                {showRemoved ? "▾" : "▸"}{" "}
+                {t("removedAi", { count: removedAi.length })}
               </button>
               {showRemoved && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {removedAi.map((t) => (
+                  {removedAi.map((tag) => (
                     <span
-                      key={catKey(t.category, t.slug)}
+                      key={catKey(tag.category, tag.slug)}
                       className="inline-flex items-center gap-2 rounded-[var(--round-chip)] border border-line bg-transparent py-1 pl-3 pr-1 text-sm text-muted"
                     >
-                      {t.label}
+                      {tag.label}
                       <button
                         type="button"
-                        onClick={() => restoreAi(t)}
+                        onClick={() => restoreAi(tag)}
                         className="frame-focus-ring rounded-full px-2 py-0.5 text-xs font-medium"
                         style={{ color: "var(--frame-link)" }}
-                        aria-label={`Restore ${t.label}`}
+                        aria-label={t("restoreTag", { label: tag.label })}
                       >
-                        Restore
+                        {t("restore")}
                       </button>
                     </span>
                   ))}
@@ -478,7 +492,7 @@ export function TagManagerDialog({
             onClick={onClose}
             className="frame-focus-ring min-h-[44px] rounded-[var(--round-control)] border border-line px-4 text-sm font-medium text-secondary hover:text-ink"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             type="button"
@@ -490,7 +504,7 @@ export function TagManagerDialog({
               color: "var(--frame-on-accent)",
             }}
           >
-            {saving ? "Saving…" : "Save changes"}
+            {saving ? t("saving") : t("saveChanges")}
           </button>
         </div>
       </div>
@@ -498,6 +512,3 @@ export function TagManagerDialog({
   );
 }
 
-function g0(c: Category): string {
-  return c === "position" ? "positions" : "techniques";
-}

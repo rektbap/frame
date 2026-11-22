@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { updateTitle } from "@/lib/videos/titleActions";
 
 // Quiet callout shown only when analysis produced a title that differs from the
@@ -16,6 +17,7 @@ export function AITitleSuggestion({
   suggestion: string;
 }) {
   const router = useRouter();
+  const t = useTranslations("title");
   const [dismissed, setDismissed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function AITitleSuggestion({
     const res = await updateTitle({ videoId, title: suggestion });
     setSaving(false);
     if (res.error) {
-      setError(res.error);
+      setError(t("saveError"));
       return;
     }
     setDismissed(true);
@@ -59,7 +61,7 @@ export function AITitleSuggestion({
             >
               <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
             </svg>
-            Suggested by analysis
+            {t("suggestedBy")}
           </p>
           <p className="mt-1 break-words text-[15px] font-medium leading-snug text-ink">
             {suggestion}
@@ -78,7 +80,7 @@ export function AITitleSuggestion({
             className="frame-focus-ring min-h-[44px] rounded-[var(--round-control)] border px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
             style={{ borderColor: "var(--line-strong)" }}
           >
-            {saving ? "Saving…" : "Use title"}
+            {saving ? t("saving") : t("useTitle")}
           </button>
           <button
             type="button"
@@ -86,7 +88,7 @@ export function AITitleSuggestion({
             disabled={saving}
             className="frame-focus-ring min-h-[44px] rounded-[var(--round-control)] px-3 text-sm font-medium text-secondary hover:text-ink disabled:opacity-50"
           >
-            Dismiss
+            {t("dismiss")}
           </button>
         </div>
       </div>

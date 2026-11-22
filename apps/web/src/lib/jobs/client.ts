@@ -1,5 +1,8 @@
 // Client-side helpers for the analysis job API. Used by the upload form (to
 // auto-start analysis) and the dashboard (Analyze / Retry + status polling).
+//
+// `error` is a stable code the UI translates ("start" | "tags" | "network"),
+// never a user-facing string — the API's own messages aren't localized.
 
 export type StartResult =
   | { jobId: string; status: string }
@@ -14,11 +17,11 @@ export async function startAnalysis(videoId: string): Promise<StartResult> {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: data?.error ?? "Could not start analysis." };
+      return { error: "start" };
     }
     return { jobId: data.jobId, status: data.status };
   } catch {
-    return { error: "Network error while starting analysis." };
+    return { error: "network" };
   }
 }
 
@@ -31,11 +34,11 @@ export async function getJob(jobId: string): Promise<JobResult> {
     const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: data?.error ?? "Could not fetch job status." };
+      return { error: "status" };
     }
     return data;
   } catch {
-    return { error: "Network error while checking status." };
+    return { error: "network" };
   }
 }
 
@@ -57,10 +60,10 @@ export async function generateTags(
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: data?.error ?? "Could not generate tags." };
+      return { error: "tags" };
     }
     return data;
   } catch {
-    return { error: "Network error while generating tags." };
+    return { error: "network" };
   }
 }

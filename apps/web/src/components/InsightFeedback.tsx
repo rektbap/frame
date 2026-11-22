@@ -1,10 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { INSIGHT_RATINGS, type InsightRating } from "@frame/core/constants";
 import { submitFeedback } from "@/lib/feedback/actions";
 
 type Status = "idle" | "saving" | "saved" | "error";
+
+const RATING_KEY: Record<InsightRating, string> = {
+  useful: "ratingUseful",
+  somewhat_useful: "ratingSomewhat",
+  wrong: "ratingWrong",
+  unclear: "ratingUnclear",
+};
 
 export function InsightFeedback({
   insightId,
@@ -15,6 +23,8 @@ export function InsightFeedback({
   initialRating: InsightRating | null;
   initialComment: string;
 }) {
+  const t = useTranslations("report");
+  const tc = useTranslations("common");
   const [rating, setRating] = useState<InsightRating | null>(initialRating);
   const [comment, setComment] = useState(initialComment);
   const [savedComment, setSavedComment] = useState(initialComment);
@@ -31,7 +41,7 @@ export function InsightFeedback({
     });
     if (res.error) {
       setStatus("error");
-      setError(res.error);
+      setError(tc("error"));
       return;
     }
     setSavedComment(nextComment);
@@ -53,7 +63,7 @@ export function InsightFeedback({
     <div className="mt-5 border-t border-line pt-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs font-medium text-muted">
-          Was this useful?
+          {t("wasUseful")}
         </span>
         {INSIGHT_RATINGS.map((option) => {
           const selected = rating === option.value;
@@ -77,16 +87,16 @@ export function InsightFeedback({
                     }
               }
             >
-              {option.label}
+              {t(RATING_KEY[option.value])}
             </button>
           );
         })}
         {status === "saving" && (
-          <span className="text-xs text-muted">Saving…</span>
+          <span className="text-xs text-muted">{t("feedbackSaving")}</span>
         )}
         {status === "saved" && (
           <span className="text-xs" style={{ color: "var(--success)" }}>
-            Saved
+            {t("feedbackSaved")}
           </span>
         )}
       </div>
@@ -96,7 +106,7 @@ export function InsightFeedback({
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           onBlur={handleCommentBlur}
-          placeholder="Add an optional note…"
+          placeholder={t("notePlaceholder")}
           rows={2}
           maxLength={1000}
           className="mt-2 w-full rounded-[var(--round-input)] border border-line bg-transparent px-3 py-2 text-sm outline-none focus:border-line-strong"

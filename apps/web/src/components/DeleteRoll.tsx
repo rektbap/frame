@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { deleteVideo } from "@/lib/videos/deleteActions";
 
 // Solid destructive red for the confirm button only (the trigger stays a ghost
@@ -42,6 +43,7 @@ export function DeleteRoll({
   videoId: string;
   title: string;
 }) {
+  const t = useTranslations("deleteRoll");
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ export function DeleteRoll({
         }}
       >
         <TrashIcon />
-        Delete roll
+        {t("trigger")}
       </button>
       {open && (
         <DeleteRollDialog
@@ -89,6 +91,7 @@ function DeleteRollDialog({
   onClose: () => void;
   restoreFocusTo: RefObject<HTMLButtonElement | null>;
 }) {
+  const t = useTranslations("deleteRoll");
   const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -143,7 +146,7 @@ function DeleteRollDialog({
     const res = await deleteVideo({ videoId });
     if (res.error) {
       setDeleting(false);
-      setError(res.error);
+      setError(t("error"));
       return;
     }
     // Keep buttons disabled through the navigation (don't clear `deleting`): the
@@ -195,15 +198,18 @@ function DeleteRollDialog({
           id="delete-roll-title"
           className="text-[22px] font-bold tracking-tight text-ink sm:text-2xl"
         >
-          Delete this roll?
+          {t("title")}
         </h2>
         <p
           id="delete-roll-desc"
           className="mt-3 text-sm leading-relaxed text-secondary"
         >
-          <span className="font-semibold text-ink">&ldquo;{title}&rdquo;</span>{" "}
-          and its video, analysis, tags, and feedback will be permanently deleted
-          from MatReplay. This can&rsquo;t be undone.
+          {t.rich("body", {
+            title,
+            b: (chunks) => (
+              <span className="font-semibold text-ink">{chunks}</span>
+            ),
+          })}
         </p>
 
         {error && (
@@ -224,7 +230,7 @@ function DeleteRollDialog({
             disabled={deleting}
             className="frame-focus-ring inline-flex min-h-[44px] items-center justify-center rounded-[var(--round-control)] border border-line-strong px-5 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             type="button"
@@ -242,7 +248,7 @@ function DeleteRollDialog({
                 e.currentTarget.style.backgroundColor = DANGER_SOLID;
             }}
           >
-            {deleting ? "Deleting…" : "Delete roll"}
+            {deleting ? t("deleting") : t("confirm")}
           </button>
         </div>
       </div>

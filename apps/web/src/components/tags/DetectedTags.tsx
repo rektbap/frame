@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { secondsToTimecode } from "@frame/core/format";
 import type { EffectiveTagLite } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
@@ -28,6 +29,7 @@ function sortGroup(tags: EffectiveTagLite[]): EffectiveTagLite[] {
 }
 
 function DetailTag({ tag }: { tag: EffectiveTagLite }) {
+  const t = useTranslations("tags");
   const label = tag.label;
   if (tag.evidence_seconds != null) {
     const seconds = tag.evidence_seconds;
@@ -35,7 +37,7 @@ function DetailTag({ tag }: { tag: EffectiveTagLite }) {
     return (
       <button
         type="button"
-        title={`Seek the player to ${tc}`}
+        title={t("seekTo", { time: tc })}
         onClick={() =>
           window.dispatchEvent(
             new CustomEvent("frame:seek", { detail: seconds }),
@@ -97,8 +99,9 @@ export function DetectedTags({
   aiTags?: EditorAiTag[];
   overrides?: EditorOverride[];
 }) {
-  const positions = tags.filter((t) => t.category === "position");
-  const techniques = tags.filter((t) => t.category === "technique");
+  const t = useTranslations("tags");
+  const positions = tags.filter((tag) => tag.category === "position");
+  const techniques = tags.filter((tag) => tag.category === "technique");
   const total = positions.length + techniques.length;
 
   const [editing, setEditing] = useState(false);
@@ -114,16 +117,16 @@ export function DetectedTags({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Video index
+            {t("videoIndex")}
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
-            Detected in this roll
+            {t("detectedTitle")}
           </h2>
         </div>
         <div className="flex items-center gap-3">
           {total > 0 && (
             <p className="text-xs text-muted">
-              {total} tag{total === 1 ? "" : "s"} across the full video
+              {t("countAcross", { count: total })}
             </p>
           )}
           {canEdit && (
@@ -146,7 +149,7 @@ export function DetectedTags({
                   strokeLinejoin="round"
                 />
               </svg>
-              Edit tags
+              {t("editTags")}
             </button>
           )}
         </div>
@@ -155,21 +158,22 @@ export function DetectedTags({
       <div className="mt-5 border-t border-line pt-5">
         {total === 0 ? (
           <p className="text-sm text-secondary">
-            No positions or techniques are tagged on this roll yet.
-            {canEdit && " Use Edit tags to add your own."}
+            {canEdit ? t("noneTaggedAdd") : t("noneTagged")}
           </p>
         ) : (
           <>
-            <TagGroup label="Positions" category="position" tags={positions} />
             <TagGroup
-              label="Techniques"
+              label={t("positions")}
+              category="position"
+              tags={positions}
+            />
+            <TagGroup
+              label={t("techniques")}
               category="technique"
               tags={techniques}
             />
             <p className="mt-6 text-xs leading-relaxed text-muted">
-              AI-detected from this video, plus any tags you&apos;ve added. Tags
-              may be incomplete or incorrect. Timestamps link to observed moments
-              when available.
+              {t("detectedNote")}
             </p>
           </>
         )}

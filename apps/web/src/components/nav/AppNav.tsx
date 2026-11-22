@@ -1,15 +1,17 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { FrameMark } from "@/components/brand/FrameMark";
 import { signOut } from "@/lib/auth/actions";
 
 const NAV = [
-  { href: "/dashboard", label: "Rolls" },
-  { href: "/upload", label: "Upload" },
-  { href: "/settings", label: "Settings" },
-];
+  { href: "/dashboard", key: "rolls" },
+  { href: "/upload", key: "upload" },
+  { href: "/settings", key: "settings" },
+] as const;
 
 function isActive(href: string, pathname: string): boolean {
   if (href === "/dashboard") {
@@ -18,8 +20,9 @@ function isActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppNav() {
+export function AppNav({ localeSlot }: { localeSlot?: ReactNode }) {
   const pathname = usePathname();
+  const t = useTranslations("nav");
 
   return (
     <header
@@ -29,7 +32,7 @@ export function AppNav() {
       <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-4 sm:h-[72px] sm:px-8">
         <Link
           href="/dashboard"
-          aria-label="MatReplay — your rolls"
+          aria-label={t("rolls")}
           className="frame-focus-ring rounded-[var(--round-control)]"
         >
           {/* Knot-only on mobile so the wordmark never crowds the nav tabs. */}
@@ -48,7 +51,7 @@ export function AppNav() {
                 className="frame-focus-ring relative rounded-[var(--round-control)] px-2.5 py-2 text-sm font-medium transition-colors sm:px-3"
                 style={{ color: active ? "var(--ink)" : "var(--secondary)" }}
               >
-                {item.label}
+                {t(item.key)}
                 {active && (
                   <span
                     aria-hidden="true"
@@ -59,13 +62,14 @@ export function AppNav() {
               </Link>
             );
           })}
+          {localeSlot}
           <form action={signOut} className="ml-0.5 hidden sm:block">
             <button
               type="submit"
               className="frame-focus-ring rounded-[var(--round-control)] px-3 py-2 text-sm font-medium transition-colors"
               style={{ color: "var(--secondary)" }}
             >
-              Sign out
+              {t("signOut")}
             </button>
           </form>
         </nav>

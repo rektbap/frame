@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { InsightFeedback } from "@/components/InsightFeedback";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { SeekTimecode } from "@/components/SeekTimecode";
@@ -54,6 +55,7 @@ export function InsightCard({
   insight: ReportInsightView;
   feedback: InsightFeedbackView | null;
 }) {
+  const t = useTranslations("report");
   return (
     <article className="rounded-[var(--round-surface)] border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -72,12 +74,12 @@ export function InsightCard({
       </div>
 
       <dl className="mt-4 grid gap-3">
-        <Field label="What happened">{insight.what_happened}</Field>
-        <Field label="Likely cause">{insight.likely_cause}</Field>
-        <Field label="Correction">{insight.correction}</Field>
-        <Field label="Drill">{insight.drill}</Field>
+        <Field label={t("whatHappened")}>{insight.what_happened}</Field>
+        <Field label={t("likelyCause")}>{insight.likely_cause}</Field>
+        <Field label={t("correction")}>{insight.correction}</Field>
+        <Field label={t("drill")}>{insight.drill}</Field>
         {insight.visibility_notes && (
-          <Field label="Visibility" muted>
+          <Field label={t("visibility")} muted>
             {insight.visibility_notes}
           </Field>
         )}

@@ -2,33 +2,16 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { FrameMark } from "@/components/brand/FrameMark";
 import type { AuthState } from "@/lib/auth/actions";
 
 type Props = {
   mode: "login" | "signup";
   action: (prev: AuthState, formData: FormData) => Promise<AuthState>;
+  localeSlot?: ReactNode;
 };
-
-const copy = {
-  login: {
-    title: "Log in",
-    submit: "Log in",
-    pending: "Logging in…",
-    altText: "Need an account?",
-    altHref: "/signup",
-    altLink: "Sign up",
-  },
-  signup: {
-    title: "Create your account",
-    submit: "Create account",
-    pending: "Creating account…",
-    altText: "Already have an account?",
-    altHref: "/login",
-    altLink: "Log in",
-  },
-} as const;
 
 const BELT_STRIPE =
   "linear-gradient(90deg,#222b34 0 28%,var(--frame-logo-red) 28% 89%,#f6f3ee 89%)";
@@ -36,15 +19,28 @@ const BELT_STRIPE =
 const inputClass =
   "frame-focus-ring rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
 
-export function AuthForm({ mode, action }: Props) {
+export function AuthForm({ mode, action, localeSlot }: Props) {
   const [state, formAction, pending] = useActionState<AuthState, FormData>(
     action,
     { error: null },
   );
-  const t = copy[mode];
+  const t = useTranslations("auth");
+  const tErr = useTranslations("authError");
+  const isLogin = mode === "login";
+  const title = isLogin ? t("loginTitle") : t("signupTitle");
+  const submit = isLogin ? t("loginSubmit") : t("signupSubmit");
+  const pendingLabel = isLogin ? t("loginPending") : t("signupPending");
+  const altText = isLogin ? t("needAccount") : t("haveAccount");
+  const altHref = isLogin ? "/signup" : "/login";
+  const altLink = isLogin ? t("signupSubmit") : t("loginSubmit");
 
   return (
-    <div data-scope="marketing" className="flex min-h-full flex-1">
+    <div data-scope="marketing" className="relative flex min-h-full flex-1">
+      {localeSlot && (
+        <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
+          {localeSlot}
+        </div>
+      )}
       {/* Editorial panel — desktop only; brand imagery, decorative */}
       <aside className="relative hidden w-1/2 overflow-hidden lg:block">
         <Image
@@ -73,10 +69,10 @@ export function AuthForm({ mode, action }: Props) {
                 className="h-1.5 w-[26px] shrink-0 rounded-[1px]"
                 style={{ background: BELT_STRIPE }}
               />
-              The BJJ film room
+              {t("asideEyebrow")}
             </p>
             <p className="mt-4 max-w-sm text-[26px] font-bold leading-tight tracking-tight text-ink">
-              The details you missed. The work you can do.
+              {t("asideTagline")}
             </p>
           </div>
         </div>
@@ -87,21 +83,21 @@ export function AuthForm({ mode, action }: Props) {
         <div className="mx-auto w-full max-w-sm">
           <Link
             href="/"
-            aria-label="MatReplay home"
+            aria-label={t("homeAria")}
             className="frame-focus-ring mb-8 inline-block w-fit rounded-[var(--round-control)] lg:hidden"
           >
             <FrameMark className="h-9 w-auto" />
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-ink">
-            {t.title}
+            {title}
           </h1>
           <p className="mb-6 mt-1.5 text-sm text-secondary">
-            See the moments that matter in your rolls.
+            {t("subtitle")}
           </p>
 
           <form action={formAction} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-secondary">Email</span>
+              <span className="font-medium text-secondary">{t("email")}</span>
               <input
                 name="email"
                 type="email"
@@ -112,7 +108,7 @@ export function AuthForm({ mode, action }: Props) {
             </label>
 
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-secondary">Password</span>
+              <span className="font-medium text-secondary">{t("password")}</span>
               <input
                 name="password"
                 type="password"
@@ -131,7 +127,7 @@ export function AuthForm({ mode, action }: Props) {
                 className="-mt-2 self-end text-sm underline-offset-4 hover:underline"
                 style={{ color: "var(--frame-link)" }}
               >
-                Forgot password?
+                {t("forgotPassword")}
               </Link>
             )}
 
@@ -141,7 +137,7 @@ export function AuthForm({ mode, action }: Props) {
                 style={{ color: "var(--danger)" }}
                 role="alert"
               >
-                {state.error}
+                {tErr(state.error)}
               </p>
             )}
 
@@ -154,18 +150,18 @@ export function AuthForm({ mode, action }: Props) {
                 color: "var(--frame-on-accent)",
               }}
             >
-              {pending ? t.pending : t.submit}
+              {pending ? pendingLabel : submit}
             </button>
           </form>
 
           <p className="mt-6 text-sm text-secondary">
-            {t.altText}{" "}
+            {altText}{" "}
             <Link
-              href={t.altHref}
+              href={altHref}
               className="font-medium underline-offset-4 hover:underline"
               style={{ color: "var(--frame-link)" }}
             >
-              {t.altLink}
+              {altLink}
             </Link>
           </p>
         </div>

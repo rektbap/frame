@@ -1,7 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
+import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { FrameMark } from "@/components/brand/FrameMark";
+import { LanguageMenuSlot } from "@/components/i18n/LanguageSlots";
 
 // Marketing landing. Public surface → brand purple accent via data-scope.
 // Server component: reads the session (read-only) so CTAs point to the right
@@ -75,55 +77,45 @@ function SecondaryCta({
   );
 }
 
-const PROCESS = [
-  { no: "01", title: "Upload your roll", body: "Training or competition footage" },
-  {
-    no: "02",
-    title: "Understand the moment",
-    body: "Key exchanges, causes, corrections",
-  },
-  { no: "03", title: "Train the fix", body: "One focused priority for next class" },
-];
-
-// Mirrors the real /videos/[id] InsightCard field labels for recognition.
+// Process strip + demo field labels, keyed into the `landing` catalog. The demo
+// field labels mirror the real /videos/[id] InsightCard labels for recognition.
+const PROCESS = ["step1", "step2", "step3"] as const;
+const PROCESS_NO: Record<(typeof PROCESS)[number], string> = {
+  step1: "01",
+  step2: "02",
+  step3: "03",
+};
 const DEMO_FIELDS = [
-  {
-    label: "What happened",
-    body: "Guard retention breaks down as the top athlete closes the distance.",
-  },
-  {
-    label: "Likely cause",
-    body: "Inside frames are lost before the pass is fully committed.",
-  },
-  {
-    label: "Correction",
-    body: "Rebuild the elbow–knee connection before trying to recover guard.",
-  },
-  { label: "Drill", body: "Bottom-half frame recovery under progressive pressure." },
-];
+  "WhatHappened",
+  "LikelyCause",
+  "Correction",
+  "Drill",
+] as const;
 
 export default async function Home() {
+  const t = await getTranslations("landing");
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   const signedIn = Boolean(user);
 
-  const heroPrimary = signedIn
-    ? { href: "/upload", label: "Upload a roll" }
-    : { href: "/signup", label: "Upload a roll" };
+  const heroPrimary = {
+    href: signedIn ? "/upload" : "/signup",
+    label: t("ctaUploadRoll"),
+  };
   const closingCta = signedIn
-    ? { href: "/dashboard", label: "Go to your rolls" }
-    : { href: "/signup", label: "Start reviewing" };
+    ? { href: "/dashboard", label: t("closingCtaGo") }
+    : { href: "/signup", label: t("closingCtaStart") };
 
   return (
     <div data-scope="marketing" className="flex flex-1 flex-col bg-page">
       {/* ── Header ───────────────────────────────────────────── */}
       <header className="relative z-10 border-b border-line bg-[color-mix(in_srgb,var(--frame-bg)_70%,black)]">
-        <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-6 sm:px-8">
+        <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-4 sm:px-8">
           <Link
             href="/"
-            aria-label="MatReplay home"
+            aria-label={t("homeAria")}
             className="frame-focus-ring rounded-[var(--round-control)]"
           >
             {/* Knot-only on very narrow screens so the longer wordmark never
@@ -133,17 +125,18 @@ export default async function Home() {
           </Link>
           <nav
             aria-label="Primary"
-            className="flex items-center gap-4 text-sm sm:gap-7"
+            className="flex items-center gap-2 text-sm sm:gap-5"
           >
             <a
               href="#how"
               className="frame-focus-ring hidden rounded-[var(--round-control)] px-1 py-1 font-medium text-secondary transition-colors hover:text-ink sm:block"
             >
-              How it works
+              {t("navHowItWorks")}
             </a>
+            <LanguageMenuSlot />
             {signedIn ? (
               <PrimaryCta href="/dashboard" arrow="↗">
-                Go to your rolls
+                {t("navGoToRolls")}
               </PrimaryCta>
             ) : (
               <>
@@ -151,10 +144,10 @@ export default async function Home() {
                   href="/login"
                   className="frame-focus-ring whitespace-nowrap rounded-[var(--round-control)] px-1 py-1 font-medium text-secondary transition-colors hover:text-ink"
                 >
-                  Log in
+                  {t("navLogIn")}
                 </Link>
                 <PrimaryCta href="/signup" arrow="↗">
-                  Get started
+                  {t("navGetStarted")}
                 </PrimaryCta>
               </>
             )}
@@ -187,31 +180,29 @@ export default async function Home() {
           </div>
 
           {/* Copy */}
-          <div className="relative z-[2] mx-auto max-w-[1240px] px-6 sm:px-8">
+          <div className="relative z-[2] mx-auto max-w-[1240px] px-4 sm:px-8">
             <div className="max-w-[560px] pt-20 pb-10 lg:max-w-[620px] lg:pt-28 lg:pb-32">
-              <Eyebrow>The BJJ film room</Eyebrow>
+              <Eyebrow>{t("eyebrow")}</Eyebrow>
               <h1 className="mt-6 text-[clamp(3rem,8vw,5.75rem)] font-bold leading-[0.96] tracking-[-0.045em] text-ink">
-                See the moments{" "}
+                {t("heroTitleLead")}{" "}
                 <span
                   className="whitespace-nowrap"
                   style={{ color: "var(--frame-purple-glow)" }}
                 >
-                  that matter.
+                  {t("heroTitleHighlight")}
                 </span>
               </h1>
               <p className="mt-6 max-w-[520px] text-[17px] leading-[1.65] text-[color-mix(in_srgb,var(--frame-text)_82%,var(--frame-text-secondary))]">
-                Every roll has a lesson. MatReplay helps you spot the crucial
-                exchanges, understand the technical cause, and know exactly what
-                to focus on next.
+                {t("heroSubtitle")}
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <PrimaryCta href={heroPrimary.href}>
                   {heroPrimary.label}
                 </PrimaryCta>
-                <SecondaryCta href="#how">See how it works</SecondaryCta>
+                <SecondaryCta href="#how">{t("ctaSeeHow")}</SecondaryCta>
               </div>
               <p className="mt-6 text-xs text-muted">
-                Built for the mat.{" "}
+                {t("builtForMat")}{" "}
                 <span
                   aria-hidden="true"
                   className="px-1.5 font-bold"
@@ -219,7 +210,7 @@ export default async function Home() {
                 >
                   /
                 </span>{" "}
-                Useful between rounds, not a replacement for your coach.
+                {t("notReplacement")}
               </p>
             </div>
           </div>
@@ -227,14 +218,14 @@ export default async function Home() {
           {/* Desktop illustrative annotation */}
           <div className="absolute bottom-14 right-[5.5%] z-[3] hidden max-w-[306px] rounded-[10px] border border-[color-mix(in_srgb,var(--frame-purple-glow)_55%,transparent)] bg-[color-mix(in_srgb,var(--frame-bg)_87%,transparent)] p-4 backdrop-blur-md lg:block">
             <div className="flex justify-between text-[10px] font-extrabold uppercase tracking-[0.18em] text-[color-mix(in_srgb,var(--frame-purple-glow)_75%,white)]">
-              <span>Illustrative example</span>
+              <span>{t("annotationLabel")}</span>
               <span className="tabular-nums">00:52</span>
             </div>
             <p className="mt-2 text-[17px] font-bold text-ink">
-              Inside frames lost
+              {t("annotationTitle")}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-secondary">
-              A small positional choice can change the rest of the exchange.
+              {t("annotationBody")}
             </p>
           </div>
 
@@ -268,7 +259,7 @@ export default async function Home() {
           <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-3 px-6 py-7 sm:px-8 md:grid-cols-3 md:gap-0">
             {PROCESS.map((step, i) => (
               <div
-                key={step.no}
+                key={step}
                 className={`flex items-center gap-5 py-2 md:py-1 ${
                   i > 0
                     ? "md:border-l md:border-line-strong md:pl-7"
@@ -279,14 +270,14 @@ export default async function Home() {
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs font-bold tabular-nums"
                   style={{ color: "var(--frame-purple-glow)" }}
                 >
-                  {step.no}
+                  {PROCESS_NO[step]}
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-ink">
-                    {step.title}
+                    {t(`${step}Title`)}
                   </span>
                   <span className="mt-1 block text-xs text-secondary">
-                    {step.body}
+                    {t(`${step}Body`)}
                   </span>
                 </span>
               </div>
@@ -374,44 +365,41 @@ export default async function Home() {
                 </div>
               </div>
               <p className="mt-3 text-xs text-muted">
-                Illustrative interface example — not a customer upload or an
-                actual analysis.
+                {t("illustrativeInterface")}
               </p>
             </div>
 
             {/* Example output */}
             <div>
-              <Overline>The analysis, not the noise</Overline>
+              <Overline>{t("productOverline")}</Overline>
               <h2 className="mt-4 text-[clamp(2.1rem,4.5vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.045em] text-ink">
-                A clearer view of your game.
+                {t("productTitle")}
               </h2>
               <p className="mt-5 max-w-[500px] text-base leading-[1.75] text-secondary">
-                No vague advice. No endless video scrub. Start with the handful
-                of exchanges that changed the roll, then turn those observations
-                into something you can drill.
+                {t("productBody")}
               </p>
               <div className="mt-7 rounded-[14px] border border-line-strong bg-surface-raised p-6">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[color-mix(in_srgb,var(--frame-purple-glow)_80%,white)]">
-                  Key moment{"  "}/{"  "}
+                  {t("demoKeyMoment")}{"  "}/{"  "}
                   <span className="tabular-nums">00:52</span>
                 </p>
                 <h3 className="mt-3 text-xl font-bold text-ink">
-                  Guard retention breaks down
+                  {t("demoTitle")}
                 </h3>
                 <dl className="mt-1">
                   {DEMO_FIELDS.map((f) => (
-                    <div key={f.label}>
+                    <div key={f}>
                       <dt className="mt-4 text-xs font-medium text-muted">
-                        {f.label}
+                        {t(`demo${f}Label`)}
                       </dt>
                       <dd className="mt-1 text-sm leading-relaxed text-secondary">
-                        {f.body}
+                        {t(`demo${f}Body`)}
                       </dd>
                     </div>
                   ))}
                 </dl>
               </div>
-              <p className="mt-3 text-xs text-muted">Illustrative example.</p>
+              <p className="mt-3 text-xs text-muted">{t("illustrativeExample")}</p>
             </div>
           </div>
         </section>
@@ -428,14 +416,12 @@ export default async function Home() {
           />
           <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 py-20 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-28">
             <div>
-              <Overline>Made for people who train</Overline>
+              <Overline>{t("craftOverline")}</Overline>
               <h2 className="mt-4 text-[clamp(2.1rem,4.5vw,3.5rem)] font-bold leading-[1.04] tracking-[-0.045em] text-ink">
-                Small details change the round.
+                {t("craftTitle")}
               </h2>
               <p className="mt-5 max-w-[500px] text-base leading-[1.75] text-secondary">
-                The underhook you missed. The frame you lost. The pause before
-                the scramble. MatReplay is built around the language and decisions
-                of Brazilian jiu-jitsu — not generic motion scores.
+                {t("craftBody")}
               </p>
               <span
                 aria-hidden="true"
@@ -469,19 +455,18 @@ export default async function Home() {
         {/* ── Closing CTA ────────────────────────────────────── */}
         <section className="bg-page px-6 py-24 text-center sm:px-8">
           <div className="mx-auto max-w-[760px]">
-            <Overline>Review. Understand. Improve.</Overline>
+            <Overline>{t("closingOverline")}</Overline>
             <h2 className="mt-4 text-[clamp(2rem,4.5vw,3rem)] font-bold leading-[1.05] tracking-[-0.045em] text-ink">
-              Make your next roll count.
+              {t("closingTitle")}
             </h2>
             <p className="mx-auto mt-5 max-w-[540px] text-base leading-[1.65] text-secondary">
-              Upload footage, find a useful moment, and show up to training with
-              something specific to work on.
+              {t("closingBody")}
             </p>
             <div className="mt-7 flex justify-center">
               <PrimaryCta href={closingCta.href}>{closingCta.label}</PrimaryCta>
             </div>
             <p className="mt-7 text-[11px] uppercase tracking-[0.15em] text-muted">
-              MatReplay / AI-assisted BJJ roll review
+              {t("closingTagline")}
             </p>
           </div>
         </section>
@@ -492,8 +477,7 @@ export default async function Home() {
         <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <FrameMark className="h-6 w-auto" />
           <p className="text-xs leading-relaxed text-muted">
-            AI suggestions depend on video visibility and may be wrong. Your
-            coach comes first.
+            {t("footerDisclaimer")}
           </p>
         </div>
       </footer>

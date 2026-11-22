@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { BELT_LEVELS } from "@frame/core/constants";
 import { updateProfile } from "@/lib/profile/actions";
-import { cap } from "@frame/core/format";
 
 const BELT_ACCENT: Record<string, string> = {
   "": "#7ca7fa",
@@ -14,14 +14,13 @@ const BELT_ACCENT: Record<string, string> = {
   black: "var(--belt-black)",
 };
 
-const OPTIONS = [
-  { value: "", label: "Unset" },
-  ...BELT_LEVELS.map((belt) => ({ value: belt, label: cap(belt) })),
-];
+const OPTIONS = ["", ...BELT_LEVELS] as const;
 
 type Status = "idle" | "saved" | "error";
 
 export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
+  const t = useTranslations("settings");
+  const tBelts = useTranslations("belts");
   const [belt, setBelt] = useState(initialBelt ?? "");
   const [status, setStatus] = useState<Status>("idle");
   const [pending, startTransition] = useTransition();
@@ -55,20 +54,21 @@ export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
     <div className="flex flex-col gap-3">
       <div
         role="radiogroup"
-        aria-label="Belt level"
+        aria-label={t("beltGroupLabel")}
         className="flex flex-wrap gap-2"
       >
         {OPTIONS.map((opt) => {
-          const selected = belt === opt.value;
-          const swatch = BELT_ACCENT[opt.value] ?? "#7ca7fa";
+          const selected = belt === opt;
+          const swatch = BELT_ACCENT[opt] ?? "#7ca7fa";
+          const label = opt ? tBelts(opt) : tBelts("unset");
           return (
             <button
-              key={opt.value || "unset"}
+              key={opt || "unset"}
               type="button"
               role="radio"
               aria-checked={selected}
               disabled={pending}
-              onClick={() => choose(opt.value)}
+              onClick={() => choose(opt)}
               className="frame-focus-ring cursor-pointer rounded-[var(--round-control)] border px-4 py-2.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               style={{
                 borderColor: selected
@@ -85,16 +85,16 @@ export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
                 <span
                   className="relative h-2 w-12 overflow-hidden rounded-full border border-line-strong"
                   style={{
-                    backgroundColor: opt.value ? swatch : "transparent",
+                    backgroundColor: opt ? swatch : "transparent",
                   }}
                   aria-hidden="true"
                 >
-                  {opt.value && (
+                  {opt && (
                     <span
                       className="absolute right-1.5 top-0 h-full w-2"
                       style={{
                         backgroundColor:
-                          opt.value === "black"
+                          opt === "black"
                             ? "var(--frame-logo-red)"
                             : "rgba(0,0,0,0.35)",
                       }}
@@ -107,7 +107,7 @@ export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
                     color: selected ? "var(--ink)" : "var(--secondary)",
                   }}
                 >
-                  {opt.label}
+                  {label}
                 </span>
               </span>
             </button>
@@ -116,16 +116,12 @@ export function SettingsForm({ initialBelt }: { initialBelt: string | null }) {
       </div>
 
       <p className="h-4 text-xs" aria-live="polite">
-        {pending && <span className="text-muted">Saving…</span>}
+        {pending && <span className="text-muted">{t("beltSaving")}</span>}
         {!pending && status === "saved" && (
-          <span style={{ color: "var(--success)" }}>
-            Your belt rank is updated across the app.
-          </span>
+          <span style={{ color: "var(--success)" }}>{t("beltSaved")}</span>
         )}
         {!pending && status === "error" && (
-          <span style={{ color: "var(--danger)" }}>
-            Couldn&apos;t save — tap again to retry.
-          </span>
+          <span style={{ color: "var(--danger)" }}>{t("beltError")}</span>
         )}
       </p>
     </div>

@@ -51,7 +51,7 @@ export async function saveTagEdits(
 ): Promise<{ error: string | null }> {
   const parsed = editSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid edits." };
+    return { error: "error" };
   }
   const { videoId, hides, adds } = parsed.data;
 
@@ -59,7 +59,7 @@ export async function saveTagEdits(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Your session expired. Sign in again." };
+  if (!user) return { error: "error" };
 
   // Confirm ownership (RLS enforces it too).
   const { data: video } = await supabase
@@ -67,7 +67,7 @@ export async function saveTagEdits(
     .select("id")
     .eq("id", videoId)
     .maybeSingle();
-  if (!video) return { error: "Roll not found." };
+  if (!video) return { error: "error" };
 
   const rows: OverrideRow[] = [];
   const seen = new Set<string>(); // one row per (category, key); add beats hide.
@@ -132,10 +132,10 @@ export async function saveTagEdits(
     .from("user_tag_overrides")
     .delete()
     .eq("video_id", videoId);
-  if (del.error) return { error: del.error.message };
+  if (del.error) return { error: "error" };
   if (rows.length > 0) {
     const ins = await supabase.from("user_tag_overrides").insert(rows);
-    if (ins.error) return { error: ins.error.message };
+    if (ins.error) return { error: "error" };
   }
 
   // Effective tags render on the dashboard cards too; invalidate both routes so

@@ -16,3 +16,9 @@ export const LIBRARY_EDITING =
 
 // Touched 2026-11-22 to force a clean Vercel build that re-inlines
 // NEXT_PUBLIC_LIBRARY_EDITING after enabling it in the project env.
+
+// French localization exposure. Default off: the app resolves to English only,
+// the language selector is hidden, and no report translations are requested —
+// so the next-intl refactor ships invisibly (English) and French turns on with
+// a single env flip + fresh build, exactly like TAGS_ENABLED / LIBRARY_EDITING.
+export const LOCALES_ENABLED = process.env.NEXT_PUBLIC_LOCALES_ENABLED === "true";

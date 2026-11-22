@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { EffectiveTagLite } from "@frame/core/types";
 import { TagCategoryIcon } from "@/components/tags/TagIcons";
 
@@ -38,7 +39,8 @@ export function TagOverflow({
   count: number;
   className?: string;
 }) {
-  const name = `${count} more detected tag${count === 1 ? "" : "s"}`;
+  const t = useTranslations("tags");
+  const name = t("overflow", { count });
   return (
     <span
       aria-label={name}

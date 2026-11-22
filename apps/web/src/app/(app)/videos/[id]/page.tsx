@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations, getFormatter, getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@frame/core/constants";
+import { type InsightRating } from "@frame/core/constants";
 import { timecodeToSeconds } from "@frame/core/format";
 import { BeltChip } from "@/components/BeltChip";
 import { ReportPlayer } from "@/components/ReportPlayer";
@@ -19,7 +20,9 @@ import { EditableRollTitle } from "@/components/title/EditableRollTitle";
 import { DeleteRoll } from "@/components/DeleteRoll";
 import { AITitleSuggestion } from "@/components/title/AITitleSuggestion";
 import type { TitleSource } from "@/components/title/TitleProvenance";
-import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
+import { TAGS_ENABLED, LIBRARY_EDITING, LOCALES_ENABLED } from "@/lib/flags";
+import { getOrCreateReportTranslation } from "@/lib/report-localization/translate";
+import { ReportTranslationNotice } from "@/components/report/ReportTranslationNotice";
 import {
   effectiveTagsFor,
   type RawOverride,
@@ -67,20 +70,18 @@ function Eyebrow({ children }: { children: string }) {
   );
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export default async function VideoReportPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const t = await getTranslations("report");
+  const tGoals = await getTranslations("goals");
+  const tGi = await getTranslations("gi");
+  const tI18n = await getTranslations("reportI18n");
+  const format = await getFormatter();
+  const locale = (await getLocale()) as "en" | "fr";
   const supabase = await createClient();
   const {
     data: { user },
@@ -168,11 +169,11 @@ export default async function VideoReportPage({
         .eq("video_id", id);
       overrideRows = (ovData ?? []) as RawOverride[];
     }
-    detailTags = effectiveTagsFor(aiRows, overrideRows);
+    detailTags = effectiveTagsFor(aiRows, overrideRows, locale);
     editorAiTags = aiRows.map((r) => ({
       category: r.category,
       slug: r.slug,
-      label: tagLabel(r.slug),
+      label: tagLabel(r.slug, locale),
       evidence_seconds: r.evidence_seconds,
     }));
     editorOverrides = overrideRows;
@@ -193,11 +194,51 @@ export default async function VideoReportPage({
 
   const giLabel = video.gi_type
     ? video.gi_type === "no_gi"
-      ? "No-gi"
-      : "Gi"
+      ? tGi("no_gi")
+      : tGi("gi")
     : null;
-  const goalLabel =
-    ANALYSIS_GOAL_LABELS[video.analysis_goal] ?? video.analysis_goal;
+  const goalLabel = tGoals(video.analysis_goal);
+
+  // French localization of an existing report: text-only, cached, never a
+  // re-analysis. Canonical IDs (ordinal/timestamp/confidence) always come from
+  // the source rows; only the prose is swapped. On failure we keep the English
+  // report visible and surface a localized retry (translationFailed).
+  let displayReport = report;
+  let displayInsights = insights;
+  let translationFailed = false;
+  let translated = false;
+  if (LOCALES_ENABLED && locale === "fr" && report) {
+    const tr = await getOrCreateReportTranslation(report.id);
+    if (tr.status === "ready") {
+      translated = true;
+      displayReport = {
+        ...report,
+        summary: tr.report.summary,
+        athlete_profile_assumption: tr.report.athlete_profile_assumption,
+        overall_pattern: tr.report.overall_pattern,
+        priority_focus: tr.report.priority_focus,
+        next_training_focus: tr.report.next_training_focus,
+        caveats: tr.report.caveats,
+      };
+      displayInsights = insights.map((ins, i) => {
+        const ti = tr.report.insights[i];
+        return ti
+          ? {
+              ...ins,
+              position: ti.position,
+              event: ti.event,
+              what_happened: ti.what_happened,
+              likely_cause: ti.likely_cause,
+              correction: ti.correction,
+              drill: ti.drill,
+              visibility_notes: ti.visibility_notes,
+            }
+          : ins;
+      });
+    } else {
+      translationFailed = true;
+    }
+  }
 
   const moments = insights.map((insight) => ({
     ordinal: insight.ordinal,
@@ -212,7 +253,7 @@ export default async function VideoReportPage({
         className="frame-focus-ring rounded-[var(--round-control)] text-sm font-medium underline-offset-4 hover:underline"
         style={{ color: "var(--frame-link)" }}
       >
-        ← Back to rolls
+        ← {t("back")}
       </Link>
 
       <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -237,7 +278,13 @@ export default async function VideoReportPage({
             )}
             <span>{goalLabel}</span>
             <span className="text-muted">·</span>
-            <span className="text-muted">{formatDate(video.created_at)}</span>
+            <span className="text-muted">
+              {format.dateTime(new Date(video.created_at), {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
           </div>
         </div>
         <DeleteRoll videoId={video.id} title={video.title} />
@@ -254,34 +301,40 @@ export default async function VideoReportPage({
 
       {report ? (
         <>
+          {translationFailed && (
+            <ReportTranslationNotice reportId={report.id} />
+          )}
+          {translated && (
+            <p className="mt-5 text-xs text-muted">{tI18n("translatedNote")}</p>
+          )}
           <div className="mt-6 grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               {videoUrl ? (
                 <ReportPlayer videoUrl={videoUrl} moments={moments} />
               ) : (
                 <div className="flex aspect-video items-center justify-center rounded-[var(--round-surface)] border border-line bg-black text-sm text-muted">
-                  Video unavailable.
+                  {t("videoUnavailable")}
                 </div>
               )}
             </div>
 
             <div className="flex flex-col gap-6 lg:col-span-5">
               <section>
-                <SectionLabel>Summary</SectionLabel>
+                <SectionLabel>{t("summary")}</SectionLabel>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink">
-                  {report.summary}
+                  {displayReport!.summary}
                 </p>
-                {report.athlete_profile_assumption && (
+                {displayReport!.athlete_profile_assumption && (
                   <p className="mt-2 text-sm italic leading-relaxed text-muted">
-                    {report.athlete_profile_assumption}
+                    {displayReport!.athlete_profile_assumption}
                   </p>
                 )}
               </section>
 
               <section>
-                <SectionLabel>Overall pattern</SectionLabel>
+                <SectionLabel>{t("overallPattern")}</SectionLabel>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink">
-                  {report.overall_pattern}
+                  {displayReport!.overall_pattern}
                 </p>
               </section>
 
@@ -289,9 +342,9 @@ export default async function VideoReportPage({
                 className="rounded-[var(--round-large)] bg-surface-raised p-5"
                 style={{ border: "1px solid var(--frame-accent)" }}
               >
-                <Eyebrow>Priority focus</Eyebrow>
+                <Eyebrow>{t("priorityFocus")}</Eyebrow>
                 <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
-                  {report.priority_focus}
+                  {displayReport!.priority_focus}
                 </p>
               </section>
             </div>
@@ -310,10 +363,10 @@ export default async function VideoReportPage({
 
           <section className="mt-10">
             <h2 className="text-lg font-semibold tracking-tight text-ink">
-              Key moments
+              {t("keyMoments")}
             </h2>
             <div className="mt-4 flex flex-col gap-4">
-              {insights.map((insight) => (
+              {displayInsights.map((insight) => (
                 <InsightCard
                   key={insight.ordinal}
                   insight={insight}
@@ -334,18 +387,18 @@ export default async function VideoReportPage({
               className="text-[11px] font-semibold uppercase tracking-wider"
               style={{ color: "var(--frame-accent)" }}
             >
-              Next session · training focus
+              {t("nextFocus")}
             </p>
             <p className="mt-2 text-base font-medium leading-relaxed text-ink">
-              {report.next_training_focus}
+              {displayReport!.next_training_focus}
             </p>
           </section>
 
-          {report.caveats && report.caveats.length > 0 && (
+          {displayReport!.caveats && displayReport!.caveats.length > 0 && (
             <section className="mt-8">
-              <SectionLabel>Caveats</SectionLabel>
+              <SectionLabel>{t("caveats")}</SectionLabel>
               <ul className="mt-2 flex flex-col gap-1.5">
-                {report.caveats.map((caveat, i) => (
+                {displayReport!.caveats.map((caveat, i) => (
                   <li
                     key={i}
                     className="flex gap-2 text-sm leading-relaxed text-secondary"
@@ -374,16 +427,14 @@ export default async function VideoReportPage({
           </div>
           <div className="lg:col-span-5">
             <div className="rounded-[var(--round-surface)] border border-dashed border-line p-8 text-center text-sm text-secondary">
-              This roll doesn&apos;t have a completed analysis yet.
+              {t("noAnalysis")}
             </div>
           </div>
         </div>
       )}
 
       <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-        Timestamps are approximate and the review depends on camera angle and
-        visibility. This is an automated roll review and may be wrong — a
-        training aid, not a replacement for your coach.
+        {t("disclaimer")}
       </p>
     </div>
   );

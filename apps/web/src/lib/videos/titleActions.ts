@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { validateManualTitle, TITLE_MAX } from "@frame/core/schema/titles";
+import { validateManualTitle } from "@frame/core/schema/titles";
 
 // Owner-only manual title edit (inline editor + "Use suggested title"). Always
 // stamps title_source='user' — an explicit choice the AI auto-rename will never
@@ -16,18 +16,18 @@ export async function updateTitle(input: {
   const parsed = z
     .object({ videoId: z.uuid(), title: z.string() })
     .safeParse(input);
-  if (!parsed.success) return { error: "Invalid request." };
+  if (!parsed.success) return { error: "error" };
 
   const clean = validateManualTitle(parsed.data.title);
   if (!clean) {
-    return { error: `Enter a title of 1–${TITLE_MAX} characters.` };
+    return { error: "error" };
   }
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Your session expired. Sign in again." };
+  if (!user) return { error: "error" };
 
   const { data, error } = await supabase
     .from("videos")
@@ -39,8 +39,8 @@ export async function updateTitle(input: {
     .eq("id", parsed.data.videoId)
     .select("id")
     .maybeSingle();
-  if (error) return { error: "Could not save your title. Try again." };
-  if (!data) return { error: "Roll not found." };
+  if (error) return { error: "error" };
+  if (!data) return { error: "error" };
 
   // The title shows on the dashboard too; invalidate both routes so the new
   // title isn't stale there after the edit (router.refresh only covers the

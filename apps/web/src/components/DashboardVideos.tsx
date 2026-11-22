@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations, useFormatter } from "next-intl";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TagFilterMenu } from "@/components/tags/TagFilterMenu";
 import { CardTagRow } from "@/components/tags/TagChip";
+import { canonicalTag } from "@frame/core/taxonomy/tags";
 import type { VideoStatus } from "@frame/core/constants";
 import { getJob, startAnalysis, generateTags } from "@/lib/jobs/client";
 import type {
@@ -16,15 +18,6 @@ import type {
 } from "@frame/core/types";
 
 const POLL_MS = 3000;
-
-// Spoken state for the card link's accessible name (announced with the title,
-// so the status isn't carried by color alone and isn't read as a bare chip).
-const STATUS_WORD: Record<VideoStatus, string> = {
-  uploaded: "not analyzed",
-  processing: "processing",
-  completed: "analyzed",
-  failed: "failed",
-};
 
 type Row = {
   id: string;
@@ -64,27 +57,6 @@ function toRow(v: VideoRow, thumbnailUrl: string | null): Row {
     errorMessage: status === "failed" ? (job?.error_message ?? null) : null,
     busy: false,
   };
-}
-
-function giLabel(gi: string | null): string | null {
-  if (!gi) return null;
-  return gi === "no_gi" ? "No-gi" : "Gi";
-}
-
-// Card meta stays intentionally light: date + gi only. Belt level and the
-// analysis goal ("General roll review") live on the roll detail page; repeating
-// them on every card is the noise the library redesign removes.
-function cardMeta(row: Row): string {
-  return [shortDate(row.createdAt), giLabel(row.giType)]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
 }
 
 // Deterministic order for the (few) chips a card shows: tags with a real
@@ -127,6 +99,7 @@ function ActiveFilterChip({
   label: string;
   onRemove: () => void;
 }) {
+  const t = useTranslations("library");
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-[var(--round-chip)] border px-2.5 py-1 text-xs"
@@ -141,7 +114,7 @@ function ActiveFilterChip({
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`Remove ${label} filter`}
+        aria-label={t("removeFilter", { label })}
         className="frame-focus-ring -mr-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted hover:text-ink"
       >
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -166,6 +139,7 @@ function ActionButtons({
   row: Row;
   onAnalyze: (id: string) => void;
 }) {
+  const t = useTranslations("library");
   // Completed rolls need no button — the whole card links to the report. Only
   // actionable states (start / retry analysis) render a control here.
   if (row.status === "uploaded") {
@@ -180,7 +154,7 @@ function ActionButtons({
           color: "var(--frame-on-accent)",
         }}
       >
-        {row.busy ? "Starting…" : "Analyze"}
+        {row.busy ? t("starting") : t("analyze")}
       </button>
     );
   }
@@ -192,7 +166,7 @@ function ActionButtons({
         onClick={() => onAnalyze(row.id)}
         className="frame-focus-ring min-h-[36px] rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
       >
-        {row.busy ? "Starting…" : "Retry analysis"}
+        {row.busy ? t("starting") : t("retryAnalysis")}
       </button>
     );
   }
@@ -218,6 +192,10 @@ export function DashboardVideos({
   initialTechniques?: string[];
   backfillable?: string[];
 }) {
+  const t = useTranslations("library");
+  const tStatus = useTranslations("status");
+  const tGi = useTranslations("gi");
+  const format = useFormatter();
   const [rows, setRows] = useState<Row[]>(() =>
     initialVideos.map((v) => toRow(v, thumbnailUrls[v.id] ?? null)),
   );
@@ -299,7 +277,14 @@ export function DashboardVideos({
       prev.map((x) => {
         if (x.id !== id) return x;
         if ("error" in res) {
-          return { ...x, busy: false, errorMessage: res.error };
+          return {
+            ...x,
+            busy: false,
+            errorMessage:
+              res.error === "network"
+                ? t("errNetwork")
+                : t("errStartAnalysis"),
+          };
         }
         return {
           ...x,
@@ -316,7 +301,13 @@ export function DashboardVideos({
     setGen((p) => ({ ...p, [id]: { busy: true, error: null } }));
     const res = await generateTags(id);
     if ("error" in res) {
-      setGen((p) => ({ ...p, [id]: { busy: false, error: res.error } }));
+      setGen((p) => ({
+        ...p,
+        [id]: {
+          busy: false,
+          error: res.error === "network" ? t("errNetwork") : t("errGenerateTags"),
+        },
+      }));
       return;
     }
     // Success (tags written, or already present) — reload server data so the
@@ -336,6 +327,10 @@ export function DashboardVideos({
 
   const hasFilters = selPos.size > 0 || selTech.size > 0;
   const q = search.trim().toLowerCase();
+  // A full-word query (English or French, with or without accents) that resolves
+  // to a canonical tag also matches rolls carrying that tag — so "demi-garde"
+  // finds a half_guard roll whatever the interface language.
+  const qSlug = q ? (canonicalTag(q)?.slug ?? null) : null;
 
   // key -> label, for rendering active-filter chips.
   const labelByKey = new Map<string, string>();
@@ -353,7 +348,10 @@ export function DashboardVideos({
     if (q) {
       const inTitle = row.title.toLowerCase().includes(q);
       const inTags = tags.some(
-        (t) => t.key.includes(q) || t.label.toLowerCase().includes(q),
+        (t) =>
+          t.key.includes(q) ||
+          t.label.toLowerCase().includes(q) ||
+          (qSlug != null && t.slug === qSlug),
       );
       if (!inTitle && !inTags) return false;
     }
@@ -398,22 +396,22 @@ export function DashboardVideos({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search your rolls or tags…"
-                aria-label="Search your rolls or tags"
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchAria")}
                 className="h-full w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
               />
             </label>
             <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-2.5">
               <TagFilterMenu
                 category="position"
-                label="Positions"
+                label={t("positions")}
                 options={filterOptions.positions}
                 selected={selPos}
                 onToggle={(s) => toggle(setSelPos, s)}
               />
               <TagFilterMenu
                 category="technique"
-                label="Techniques"
+                label={t("techniques")}
                 options={filterOptions.techniques}
                 selected={selTech}
                 onToggle={(s) => toggle(setSelTech, s)}
@@ -424,7 +422,7 @@ export function DashboardVideos({
           {(hasFilters || q.length > 0) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {hasFilters && (
-                <span className="text-xs text-muted">Filters:</span>
+                <span className="text-xs text-muted">{t("filtersLabel")}</span>
               )}
               {[...selPos].map((key) => (
                 <ActiveFilterChip
@@ -447,21 +445,21 @@ export function DashboardVideos({
                   className="frame-focus-ring rounded px-1 text-xs"
                   style={{ color: "var(--frame-link)" }}
                 >
-                  Clear filters
+                  {t("clearFilters")}
                 </button>
               )}
             </div>
           )}
 
           <p className="mt-3 text-xs text-muted" role="status">
-            {visible.length} {visible.length === 1 ? "roll" : "rolls"}
+            {t("results", { count: visible.length })}
           </p>
         </>
       )}
 
       {visible.length === 0 ? (
         <div className="mt-4 rounded-[var(--round-surface)] border border-line bg-surface px-6 py-12 text-center">
-          <p className="text-sm text-secondary">No rolls match your filters.</p>
+          <p className="text-sm text-secondary">{t("noMatch")}</p>
           <button
             type="button"
             onClick={() => {
@@ -471,7 +469,7 @@ export function DashboardVideos({
             className="frame-focus-ring mt-3 rounded px-1 text-sm"
             style={{ color: "var(--frame-link)" }}
           >
-            Clear filters
+            {t("clearFilters")}
           </button>
         </div>
       ) : (
@@ -489,7 +487,7 @@ export function DashboardVideos({
                 onClick={() => doGenerateTags(row.id)}
                 className="frame-focus-ring min-h-[36px] rounded-[var(--round-control)] border border-line-strong px-3 py-1.5 text-sm font-medium text-secondary transition-colors hover:text-ink disabled:opacity-50"
               >
-                {genInfo?.busy ? "Generating tags…" : "Generate tags"}
+                {genInfo?.busy ? t("generatingTags") : t("generateTags")}
               </button>
             ) : null;
             // Only states with a real next action get a control row; an analyzed
@@ -507,7 +505,10 @@ export function DashboardVideos({
                     No interactive controls live inside the anchor. */}
                 <Link
                   href={`/videos/${row.id}`}
-                  aria-label={`Open roll: ${row.title} — ${STATUS_WORD[row.status]}`}
+                  aria-label={t("cardAria", {
+                    title: row.title,
+                    status: tStatus(row.status),
+                  })}
                   className="frame-focus-ring grid grid-cols-[104px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 rounded-[var(--round-surface)] p-3 sm:grid-cols-[132px_minmax(0,1fr)_auto_auto] sm:items-center sm:gap-4 sm:p-3.5"
                 >
                   <RollPoster src={row.thumbnailUrl} />
@@ -517,7 +518,15 @@ export function DashboardVideos({
                       {row.title}
                     </p>
                     <p className="mt-1 text-xs text-secondary sm:text-[13px]">
-                      {cardMeta(row)}
+                      {[
+                        format.dateTime(new Date(row.createdAt), {
+                          month: "short",
+                          day: "numeric",
+                        }),
+                        row.giType ? tGi(row.giType) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                     <div className="mt-1">
                       <StatusBadge status={row.status} />

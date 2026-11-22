@@ -1,27 +1,17 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "@/components/UploadForm";
 
 const TIPS = [
-  {
-    no: "01",
-    title: "Keep it short",
-    body: "One round or a few key exchanges reviews better than a full class.",
-  },
-  {
-    no: "02",
-    title: "Steady, wide angle",
-    body: "A clear view of both athletes helps the review read position.",
-  },
-  {
-    no: "03",
-    title: "Add context",
-    body: "Belt, gi/no-gi and a goal focus the analysis on what you want.",
-  },
-];
+  { no: "01", key: "tip1" },
+  { no: "02", key: "tip2" },
+  { no: "03", key: "tip3" },
+] as const;
 
 export default async function UploadPage() {
+  const t = await getTranslations("upload");
   const supabase = await createClient();
   const {
     data: { user },
@@ -42,11 +32,10 @@ export default async function UploadPage() {
       <div className="grid gap-10 lg:grid-cols-[1.9fr_1fr] lg:gap-14">
         <div className="min-w-0">
           <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
-            Upload a roll
+            {t("title")}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-secondary">
-            Upload a short sparring clip — a single round or a few key
-            exchanges works best. Your videos are private to your account.
+            {t("intro")}
           </p>
 
           <UploadForm initialBelt={belt} />
@@ -82,7 +71,7 @@ export default async function UploadPage() {
                 }}
               />
               <p className="relative text-[11px] font-extrabold uppercase tracking-[0.18em] text-muted">
-                For a cleaner review
+                {t("tipsEyebrow")}
               </p>
               <ul className="relative mt-4 flex flex-col gap-4">
                 {TIPS.map((tip) => (
@@ -95,10 +84,10 @@ export default async function UploadPage() {
                     </span>
                     <span>
                       <span className="block text-sm font-semibold text-ink">
-                        {tip.title}
+                        {t(`${tip.key}Title`)}
                       </span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-secondary">
-                        {tip.body}
+                        {t(`${tip.key}Body`)}
                       </span>
                     </span>
                   </li>

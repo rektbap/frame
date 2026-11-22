@@ -17,7 +17,9 @@ import { createClient } from "@/lib/supabase/server";
 // on retry. An in-flight analysis can't resurrect the roll either — runAnalysis'
 // writes are FK-keyed to this video, so after the row is gone its report/tag
 // inserts fail and its title/job updates affect no rows.
-const GENERIC_ERROR = "Couldn't delete this roll. Please try again.";
+//
+// `error` is a stable "error" code (or null); the client translates it.
+const GENERIC_ERROR = "error";
 
 export async function deleteVideo(input: {
   videoId: string;
@@ -30,7 +32,7 @@ export async function deleteVideo(input: {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "Your session expired. Sign in again." };
+  if (!user) return { error: GENERIC_ERROR };
 
   // Server-trusted paths from the owner's own row (never from the client). RLS
   // already limits this read to the owner; the explicit user_id check makes the

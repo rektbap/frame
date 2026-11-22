@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
+import { getTranslations, getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
 import { DeletedRollToast } from "@/components/DeletedRollToast";
@@ -28,6 +29,8 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getTranslations("library");
+  const locale = await getLocale();
   const supabase = await createClient();
   const {
     data: { user },
@@ -120,7 +123,11 @@ export default async function DashboardPage({
     const posVids = counts();
     const techVids = counts();
     for (const v of videos) {
-      const eff = effectiveTagsFor(aiByVideo[v.id] ?? [], ovByVideo[v.id] ?? []);
+      const eff = effectiveTagsFor(
+        aiByVideo[v.id] ?? [],
+        ovByVideo[v.id] ?? [],
+        locale as "en" | "fr",
+      );
       if (eff.length > 0) tagsByVideo[v.id] = eff;
       for (const t of eff) {
         const m = t.category === "position" ? posVids : techVids;
@@ -176,11 +183,11 @@ export default async function DashboardPage({
             className="h-1.5 w-[22px] shrink-0 rounded-[1px]"
             style={{ background: BELT_STRIPE }}
           />
-          {TAGS_ENABLED ? "Your film room / Roll library" : "Your film room"}
+          {TAGS_ENABLED ? t("eyebrowTags") : t("eyebrow")}
         </p>
         <div className="flex items-center justify-between gap-4 sm:mt-2.5">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-[32px] lg:text-[36px]">
-            Your rolls
+            {t("heading")}
           </h1>
           <Link
             href="/upload"
@@ -205,14 +212,12 @@ export default async function DashboardPage({
                 strokeLinecap="round"
               />
             </svg>
-            <span className="sm:hidden">Upload</span>
-            <span className="hidden sm:inline">Upload a roll</span>
+            <span className="sm:hidden">{t("uploadShort")}</span>
+            <span className="hidden sm:inline">{t("uploadLong")}</span>
           </Link>
         </div>
         <p className="mt-1.5 max-w-md text-sm text-secondary">
-          {TAGS_ENABLED
-            ? "Find rounds by position or technique."
-            : "Upload a sparring clip and review the moments that changed the round."}
+          {TAGS_ENABLED ? t("subtitleTags") : t("subtitleDefault")}
         </p>
       </header>
 
@@ -225,7 +230,7 @@ export default async function DashboardPage({
             color: "var(--danger)",
           }}
         >
-          Could not load your rolls: {error.message}
+          {t("loadError", { message: error.message })}
         </p>
       )}
 
@@ -233,11 +238,10 @@ export default async function DashboardPage({
         <div className="mt-8 overflow-hidden rounded-[var(--round-large)] border border-line bg-surface sm:grid sm:grid-cols-[1.1fr_0.9fr]">
           <div className="flex flex-col justify-center p-8 sm:p-10">
             <h2 className="text-xl font-bold tracking-tight text-ink">
-              Your first roll starts here
+              {t("emptyTitle")}
             </h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-              Upload a sparring video to get a roll review — the key moments,
-              the likely cause, and one clear training focus for next class.
+              {t("emptyBody")}
             </p>
             <Link
               href="/upload"
@@ -247,7 +251,7 @@ export default async function DashboardPage({
                 color: "var(--frame-on-accent)",
               }}
             >
-              Upload your first roll
+              {t("emptyCta")}
             </Link>
           </div>
           {/* Editorial accent — brand imagery, not a user upload */}
