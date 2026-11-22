@@ -75,7 +75,7 @@ export function EditableRollTitle({
     return (
       <div>
         <div className="flex items-start gap-2.5">
-          <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+          <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
             {title}
           </h1>
           <button

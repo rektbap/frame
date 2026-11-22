@@ -61,7 +61,7 @@ export function AITitleSuggestion({
             </svg>
             Suggested by analysis
           </p>
-          <p className="mt-1 text-[15px] font-medium leading-snug text-ink">
+          <p className="mt-1 break-words text-[15px] font-medium leading-snug text-ink">
             {suggestion}
           </p>
           {error && (

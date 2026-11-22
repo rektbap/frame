@@ -222,7 +222,7 @@ export default async function VideoReportPage({
             source={video.title_source ?? "legacy"}
           />
         ) : (
-          <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+          <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
             {video.title}
           </h1>
         )}
