@@ -16,6 +16,7 @@ import type {
   EditorOverride,
 } from "@/components/tags/TagManagerDialog";
 import { EditableRollTitle } from "@/components/title/EditableRollTitle";
+import { DeleteRoll } from "@/components/DeleteRoll";
 import { AITitleSuggestion } from "@/components/title/AITitleSuggestion";
 import type { TitleSource } from "@/components/title/TitleProvenance";
 import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
@@ -214,29 +215,32 @@ export default async function VideoReportPage({
         ← Back to rolls
       </Link>
 
-      <header className="mt-4">
-        {LIBRARY_EDITING ? (
-          <EditableRollTitle
-            videoId={video.id}
-            title={video.title}
-            source={video.title_source ?? "legacy"}
-          />
-        ) : (
-          <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
-            {video.title}
-          </h1>
-        )}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
-          {video.belt_level && <BeltChip belt={video.belt_level} />}
-          {giLabel && (
-            <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-secondary">
-              {giLabel}
-            </span>
+      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          {LIBRARY_EDITING ? (
+            <EditableRollTitle
+              videoId={video.id}
+              title={video.title}
+              source={video.title_source ?? "legacy"}
+            />
+          ) : (
+            <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
+              {video.title}
+            </h1>
           )}
-          <span>{goalLabel}</span>
-          <span className="text-muted">·</span>
-          <span className="text-muted">{formatDate(video.created_at)}</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
+            {video.belt_level && <BeltChip belt={video.belt_level} />}
+            {giLabel && (
+              <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-secondary">
+                {giLabel}
+              </span>
+            )}
+            <span>{goalLabel}</span>
+            <span className="text-muted">·</span>
+            <span className="text-muted">{formatDate(video.created_at)}</span>
+          </div>
         </div>
+        <DeleteRoll videoId={video.id} title={video.title} />
       </header>
 
       {LIBRARY_EDITING &&

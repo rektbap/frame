@@ -3,6 +3,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardVideos } from "@/components/DashboardVideos";
+import { DeletedRollToast } from "@/components/DeletedRollToast";
 import { failIfStale, STALE_JOB_MESSAGE } from "@/lib/jobs/stale";
 import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
 import {
@@ -165,6 +166,7 @@ export default async function DashboardPage({
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
+      <DeletedRollToast show={sp.deleted === "1"} />
       {/* Intro band — compact on phones: eyebrow hidden, heading and Upload on
           one row, so the first roll sits far higher than before. */}
       <header className="pb-5">
