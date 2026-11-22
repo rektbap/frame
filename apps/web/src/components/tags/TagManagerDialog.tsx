@@ -38,6 +38,8 @@ type AddedTag = {
 
 const catKey = (c: Category, k: string) => `${c}:${k}`;
 
+const DISCARD_MSG = "Discard your tag changes?";
+
 function ManagedChip({
   label,
   source,
@@ -90,6 +92,9 @@ export function TagManagerDialog({
   const router = useRouter();
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  // Any staged edit flips this; a guarded close (backdrop / ESC / ✕) confirms
+  // before discarding. A ref (not state) so the ESC listener reads it live.
+  const dirtyRef = useRef(false);
 
   const [hidden, setHidden] = useState<Set<string>>(
     () =>
@@ -122,6 +127,7 @@ export function TagManagerDialog({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
+        if (dirtyRef.current && !window.confirm(DISCARD_MSG)) return;
         onClose();
         return;
       }
@@ -158,9 +164,11 @@ export function TagManagerDialog({
   ]);
 
   function removeAi(t: EditorAiTag) {
+    dirtyRef.current = true;
     setHidden((prev) => new Set(prev).add(catKey(t.category, t.slug)));
   }
   function restoreAi(t: EditorAiTag) {
+    dirtyRef.current = true;
     setHidden((prev) => {
       const next = new Set(prev);
       next.delete(catKey(t.category, t.slug));
@@ -168,12 +176,14 @@ export function TagManagerDialog({
     });
   }
   function removeAdded(a: AddedTag) {
+    dirtyRef.current = true;
     setAdded((prev) =>
       prev.filter((x) => !(x.category === a.category && x.key === a.key)),
     );
   }
   function addTaxonomy(slug: string) {
     const k = catKey(addCat, slug);
+    dirtyRef.current = true;
     // Re-adding a hidden AI tag just restores it (keeps its evidence).
     if (hidden.has(k)) {
       setHidden((prev) => {
@@ -196,11 +206,19 @@ export function TagManagerDialog({
     if (clean.length < 2) return;
     const key = normalizeCustomLabel(clean);
     if (presentKeys.has(catKey(addCat, key))) return;
+    dirtyRef.current = true;
     setAdded((prev) => [
       ...prev,
       { category: addCat, key, slug: null, label: clean, isCustom: true },
     ]);
     setQuery("");
+  }
+
+  // Guarded close for accidental dismissals (backdrop / ✕). The explicit Cancel
+  // button discards directly — that's its job — so it doesn't route through here.
+  function requestClose() {
+    if (dirtyRef.current && !window.confirm(DISCARD_MSG)) return;
+    onClose();
   }
 
   async function onSave() {
@@ -227,6 +245,9 @@ export function TagManagerDialog({
 
   const slugs = addCat === "position" ? POSITION_SLUGS : TECHNIQUE_SLUGS;
   const q = query.trim().toLowerCase();
+  // An alias typed into the search (e.g. "knee slice") resolves to its canonical
+  // tag ("Knee cut pass") so the user can still find and add it by label match.
+  const aliasMatch = query.trim() ? canonicalTag(query.trim()) : null;
   const options = (slugs as readonly string[])
     .filter(
       (s) =>
@@ -234,11 +255,16 @@ export function TagManagerDialog({
         !hidden.has(catKey(addCat, s)),
     )
     .map((s) => ({ slug: s, label: tagLabel(s) }))
-    .filter((o) => !q || o.label.toLowerCase().includes(q))
+    .filter(
+      (o) =>
+        !q ||
+        o.label.toLowerCase().includes(q) ||
+        (aliasMatch?.category === addCat && aliasMatch.slug === o.slug),
+    )
     .slice(0, 8);
   const canOfferCustom =
     q.length >= 2 &&
-    !canonicalTag(query) &&
+    !aliasMatch &&
     !presentKeys.has(catKey(addCat, normalizeCustomLabel(query)));
 
   const groups: { label: string; category: Category }[] = [
@@ -250,7 +276,7 @@ export function TagManagerDialog({
     <div
       className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-[rgba(3,7,14,0.74)] p-0 backdrop-blur-sm sm:place-items-center sm:p-5"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div
@@ -277,7 +303,7 @@ export function TagManagerDialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close tag editor"
             className="frame-focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-muted hover:text-ink"
           >

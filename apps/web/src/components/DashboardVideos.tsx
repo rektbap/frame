@@ -517,7 +517,10 @@ export function DashboardVideos({
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-ink">
+                        <p
+                          className="line-clamp-2 font-medium text-ink"
+                          title={row.title}
+                        >
                           {row.title}
                         </p>
                         <p className="mt-0.5 text-sm text-secondary">
