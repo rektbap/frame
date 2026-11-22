@@ -63,7 +63,7 @@ export function TagFilterMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="frame-focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--round-control)] border px-3.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="frame-focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[var(--round-control)] border px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:gap-2 sm:px-3.5"
         style={
           count
             ? {
@@ -77,7 +77,7 @@ export function TagFilterMenu({
       >
         <TagCategoryIcon
           category={category}
-          className="h-4 w-4 shrink-0 text-muted"
+          className="hidden h-4 w-4 shrink-0 text-muted sm:inline-flex"
           aria-hidden="true"
         />
         {label}
@@ -98,7 +98,7 @@ export function TagFilterMenu({
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
-          className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`}
         >
           <path
             d="M6 9l6 6 6-6"

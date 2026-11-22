@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TagFilterMenu } from "@/components/tags/TagFilterMenu";
 import { CardTagRow } from "@/components/tags/TagChip";
-import { ANALYSIS_GOAL_LABELS, type VideoStatus } from "@frame/core/constants";
-import { cap } from "@frame/core/format";
+import type { VideoStatus } from "@frame/core/constants";
 import { getJob, startAnalysis, generateTags } from "@/lib/jobs/client";
 import type {
   JobRow,
@@ -17,6 +16,15 @@ import type {
 } from "@frame/core/types";
 
 const POLL_MS = 3000;
+
+// Spoken state for the card link's accessible name (announced with the title,
+// so the status isn't carried by color alone and isn't read as a bare chip).
+const STATUS_WORD: Record<VideoStatus, string> = {
+  uploaded: "not analyzed",
+  processing: "processing",
+  completed: "analyzed",
+  failed: "failed",
+};
 
 type Row = {
   id: string;
@@ -63,20 +71,17 @@ function giLabel(gi: string | null): string | null {
   return gi === "no_gi" ? "No-gi" : "Gi";
 }
 
-function metaLine(row: Row): string {
-  return [
-    giLabel(row.giType),
-    row.beltLevel ? `${cap(row.beltLevel)} belt` : null,
-    ANALYSIS_GOAL_LABELS[row.analysisGoal] ?? row.analysisGoal,
-    formatDate(row.createdAt),
-  ]
+// Card meta stays intentionally light: date + gi only. Belt level and the
+// analysis goal ("General roll review") live on the roll detail page; repeating
+// them on every card is the noise the library redesign removes.
+function cardMeta(row: Row): string {
+  return [shortDate(row.createdAt), giLabel(row.giType)]
     .filter(Boolean)
     .join(" · ");
 }
 
-function formatDate(iso: string): string {
+function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
     month: "short",
     day: "numeric",
   });
@@ -102,7 +107,7 @@ function RollPoster({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
   const showReal = Boolean(src) && !failed;
   return (
-    <div className="relative aspect-video w-24 shrink-0 self-start overflow-hidden rounded-[10px] border border-line bg-surface-raised sm:w-[152px]">
+    <div className="relative h-[84px] w-full overflow-hidden rounded-[10px] border border-line bg-surface-raised sm:h-[88px]">
       {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL / static brand SVG */}
       <img
         src={showReal ? (src as string) : "/brand/roll-placeholder.svg"}
@@ -161,17 +166,8 @@ function ActionButtons({
   row: Row;
   onAnalyze: (id: string) => void;
 }) {
-  if (row.status === "completed") {
-    return (
-      <Link
-        href={`/videos/${row.id}`}
-        className="frame-focus-ring inline-flex min-h-[36px] items-center text-sm font-medium underline-offset-4 hover:underline"
-        style={{ color: "var(--frame-link)" }}
-      >
-        View report
-      </Link>
-    );
-  }
+  // Completed rolls need no button — the whole card links to the report. Only
+  // actionable states (start / retry analysis) render a control here.
   if (row.status === "uploaded") {
     return (
       <button
@@ -370,11 +366,13 @@ export function DashboardVideos({
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-4">
       {tagsEnabled && (
         <>
-          <div className="flex flex-col gap-3 rounded-[var(--round-surface)] border border-line bg-surface p-3 sm:flex-row sm:items-center">
-            <label className="flex min-h-[44px] flex-1 items-center gap-2.5 rounded-[var(--round-control)] border border-line bg-surface-sunken px-3.5">
+          {/* Filters: full-width search, then compact Position/Technique menus —
+              no enclosing panel, so the first roll sits higher on phones. */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <label className="flex min-h-[44px] flex-1 items-center gap-2.5 rounded-[var(--round-control)] border border-line bg-surface-sunken px-3.5 sm:max-w-[520px]">
               <svg
                 width="16"
                 height="16"
@@ -405,7 +403,7 @@ export function DashboardVideos({
                 className="h-full w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
               />
             </label>
-            <div className="flex gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-2.5">
               <TagFilterMenu
                 category="position"
                 label="Positions"
@@ -424,53 +422,46 @@ export function DashboardVideos({
           </div>
 
           {(hasFilters || q.length > 0) && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {hasFilters && (
-                  <span className="text-xs text-muted">Filters:</span>
-                )}
-                {[...selPos].map((key) => (
-                  <ActiveFilterChip
-                    key={key}
-                    label={labelByKey.get(key) ?? key}
-                    onRemove={() => toggle(setSelPos, key)}
-                  />
-                ))}
-                {[...selTech].map((key) => (
-                  <ActiveFilterChip
-                    key={key}
-                    label={labelByKey.get(key) ?? key}
-                    onRemove={() => toggle(setSelTech, key)}
-                  />
-                ))}
-                {hasFilters && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="frame-focus-ring rounded px-1 text-xs"
-                    style={{ color: "var(--frame-link)" }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-              <span className="text-xs text-muted">
-                {visible.length} matching {visible.length === 1 ? "roll" : "rolls"}
-              </span>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {hasFilters && (
+                <span className="text-xs text-muted">Filters:</span>
+              )}
+              {[...selPos].map((key) => (
+                <ActiveFilterChip
+                  key={key}
+                  label={labelByKey.get(key) ?? key}
+                  onRemove={() => toggle(setSelPos, key)}
+                />
+              ))}
+              {[...selTech].map((key) => (
+                <ActiveFilterChip
+                  key={key}
+                  label={labelByKey.get(key) ?? key}
+                  onRemove={() => toggle(setSelTech, key)}
+                />
+              ))}
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="frame-focus-ring rounded px-1 text-xs"
+                  style={{ color: "var(--frame-link)" }}
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
 
-          {hasFilters && (
-            <p className="mt-2 text-xs text-muted">
-              Showing rolls matching all selected tags.
-            </p>
-          )}
+          <p className="mt-3 text-xs text-muted" role="status">
+            {visible.length} {visible.length === 1 ? "roll" : "rolls"}
+          </p>
         </>
       )}
 
       {visible.length === 0 ? (
-        <div className="mt-6 rounded-[var(--round-surface)] border border-line bg-surface px-6 py-12 text-center">
-          <p className="text-sm text-secondary">No rolls match these filters.</p>
+        <div className="mt-4 rounded-[var(--round-surface)] border border-line bg-surface px-6 py-12 text-center">
+          <p className="text-sm text-secondary">No rolls match your filters.</p>
           <button
             type="button"
             onClick={() => {
@@ -484,7 +475,7 @@ export function DashboardVideos({
           </button>
         </div>
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className="mt-4 flex flex-col gap-2.5">
           {visible.map((row) => {
             const cardTags = tagsEnabled
               ? rankTags(tagsByVideo[row.id] ?? [])
@@ -501,85 +492,93 @@ export function DashboardVideos({
                 {genInfo?.busy ? "Generating tags…" : "Generate tags"}
               </button>
             ) : null;
-            const backfillError = genInfo?.error ? (
-              <span className="text-xs" style={{ color: "var(--danger)" }}>
-                {genInfo.error}
-              </span>
-            ) : null;
+            // Only states with a real next action get a control row; an analyzed
+            // roll is a clean, link-only card.
+            const needsAction =
+              row.status === "uploaded" ||
+              row.status === "failed" ||
+              (row.status === "completed" && canBackfill);
             return (
               <li
                 key={row.id}
-                className="rounded-[var(--round-surface)] border border-line bg-surface p-3 sm:p-4"
+                className="group overflow-hidden rounded-[var(--round-surface)] border border-line bg-surface transition-colors hover:border-line-strong hover:bg-surface-hover"
               >
-                <div className="flex gap-3 sm:gap-4">
+                {/* The whole card is one link to the roll's detail/report page.
+                    No interactive controls live inside the anchor. */}
+                <Link
+                  href={`/videos/${row.id}`}
+                  aria-label={`Open roll: ${row.title} — ${STATUS_WORD[row.status]}`}
+                  className="frame-focus-ring grid grid-cols-[104px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 rounded-[var(--round-surface)] p-3 sm:grid-cols-[132px_minmax(0,1fr)_auto_auto] sm:items-center sm:gap-4 sm:p-3.5"
+                >
                   <RollPoster src={row.thumbnailUrl} />
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p
-                          className="line-clamp-2 break-words font-medium text-ink"
-                          title={row.title}
-                        >
-                          {row.title}
-                        </p>
-                        <p className="mt-0.5 text-sm text-secondary">
-                          {metaLine(row)}
-                        </p>
-                      </div>
-                      <div className="shrink-0">
-                        <StatusBadge status={row.status} />
-                      </div>
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-ink sm:text-base">
+                      {row.title}
+                    </p>
+                    <p className="mt-1 text-xs text-secondary sm:text-[13px]">
+                      {cardMeta(row)}
+                    </p>
+                    <div className="mt-1">
+                      <StatusBadge status={row.status} />
                     </div>
-
-                    {/* Desktop: tags sit in the content column. */}
-                    {cardTags.length > 0 && (
-                      <div className="hidden sm:block">
-                        <CardTagRow tags={cardTags} />
-                      </div>
-                    )}
-
-                    {row.status === "processing" && (
-                      <p className="text-sm text-muted">
-                        Analyzing — this can take a little while.
-                      </p>
-                    )}
-                    {row.status === "failed" && row.errorMessage && (
-                      <p
-                        className="text-sm"
-                        style={{ color: "var(--danger)" }}
-                      >
-                        {row.errorMessage}
-                      </p>
-                    )}
-
-                    {/* Desktop: action in the content column. */}
-                    {row.status !== "processing" && (
-                      <div className="mt-auto hidden flex-wrap items-center gap-3 pt-1 sm:flex">
-                        <ActionButtons row={row} onAnalyze={analyze} />
-                        {backfillButton}
-                        {backfillError}
-                      </div>
-                    )}
                   </div>
-                </div>
 
-                {/* Mobile: tags span the full card width (so 2 tags + N fit),
-                    then the action — matching the mobile preview target. */}
-                <div className="sm:hidden">
+                  {/* Desktop: up to 3 ranked tags, right-aligned in their column. */}
+                  <div className="hidden sm:flex sm:justify-end">
+                    {cardTags.length > 0 && <CardTagRow tags={cardTags} />}
+                  </div>
+
+                  {/* Desktop: subtle chevron hinting the card opens the roll. */}
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    className="hidden shrink-0 text-muted transition-colors group-hover:text-secondary sm:block"
+                  >
+                    <path
+                      d="m9 6 6 6-6 6"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+
+                  {/* Mobile: up to 2 tags span the full card width beneath the row. */}
                   {cardTags.length > 0 && (
-                    <div className="mt-3">
+                    <div className="col-span-2 sm:hidden">
                       <CardTagRow tags={cardTags} />
                     </div>
                   )}
-                  {row.status !== "processing" && (
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <ActionButtons row={row} onAnalyze={analyze} />
-                      {backfillButton}
-                      {backfillError}
-                    </div>
-                  )}
-                </div>
+                </Link>
+
+                {/* Per-state actions sit OUTSIDE the anchor (never nested in a
+                    link) so the card stays one clean navigation target. */}
+                {needsAction && (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-2.5 sm:px-3.5">
+                    <ActionButtons row={row} onAnalyze={analyze} />
+                    {backfillButton}
+                    {row.status === "failed" && row.errorMessage && (
+                      <span
+                        className="text-xs"
+                        style={{ color: "var(--danger)" }}
+                      >
+                        {row.errorMessage}
+                      </span>
+                    )}
+                    {genInfo?.error && (
+                      <span
+                        className="text-xs"
+                        style={{ color: "var(--danger)" }}
+                      >
+                        {genInfo.error}
+                      </span>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

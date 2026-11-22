@@ -50,9 +50,10 @@ export function TagOverflow({
   );
 }
 
-// A roll card's tag row: up to 3 ranked chips on desktop, 2 on mobile, plus a
+// A roll card's tag row: up to 3 ranked chips at desktop (lg+), 2 below, plus a
 // neutral +N. The 3rd chip and the two overflow counts are toggled purely with
-// CSS at the sm breakpoint (no JS / no layout flash).
+// CSS at the lg breakpoint (no JS / no layout flash). Keeping tablet to 2 chips
+// stops a long third label from squeezing the title column on compact rows.
 export function CardTagRow({ tags }: { tags: EffectiveTagLite[] }) {
   const total = tags.length;
   if (total === 0) return null;
@@ -63,14 +64,14 @@ export function CardTagRow({ tags }: { tags: EffectiveTagLite[] }) {
           key={`${t.category}:${t.key}`}
           category={t.category}
           label={t.label}
-          className={i === 2 ? "hidden sm:inline-flex" : "inline-flex"}
+          className={i === 2 ? "hidden lg:inline-flex" : "inline-flex"}
         />
       ))}
       {total > 2 && (
-        <TagOverflow count={total - 2} className="inline-flex sm:hidden" />
+        <TagOverflow count={total - 2} className="inline-flex lg:hidden" />
       )}
       {total > 3 && (
-        <TagOverflow count={total - 3} className="hidden sm:inline-flex" />
+        <TagOverflow count={total - 3} className="hidden lg:inline-flex" />
       )}
     </div>
   );

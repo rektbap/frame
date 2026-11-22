@@ -165,36 +165,53 @@ export default async function DashboardPage({
 
   return (
     <div className="mx-auto w-full max-w-[1240px] px-6 py-8 sm:px-8">
-      {/* Intro band */}
-      <header className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="flex items-center gap-2.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-[22px] shrink-0 rounded-[1px]"
-              style={{ background: BELT_STRIPE }}
-            />
-            {TAGS_ENABLED ? "Your film room / Roll library" : "Your film room"}
-          </p>
-          <h1 className="mt-2.5 text-[32px] font-bold leading-tight tracking-tight text-ink">
+      {/* Intro band — compact on phones: eyebrow hidden, heading and Upload on
+          one row, so the first roll sits far higher than before. */}
+      <header className="pb-5">
+        <p className="hidden items-center gap-2.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted sm:flex">
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-[22px] shrink-0 rounded-[1px]"
+            style={{ background: BELT_STRIPE }}
+          />
+          {TAGS_ENABLED ? "Your film room / Roll library" : "Your film room"}
+        </p>
+        <div className="flex items-center justify-between gap-4 sm:mt-2.5">
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-[32px] lg:text-[36px]">
             Your rolls
           </h1>
-          <p className="mt-1 text-sm text-secondary">
-            {TAGS_ENABLED
-              ? "Find your rounds by position or technique."
-              : "Upload a sparring clip and review the moments that changed the round."}
-          </p>
+          <Link
+            href="/upload"
+            className={`${ACCENT_CTA} gap-1.5`}
+            style={{
+              backgroundColor: "var(--frame-accent)",
+              color: "var(--frame-on-accent)",
+            }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="-ml-0.5 shrink-0"
+            >
+              <path
+                d="M12 5v14M5 12h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="sm:hidden">Upload</span>
+            <span className="hidden sm:inline">Upload a roll</span>
+          </Link>
         </div>
-        <Link
-          href="/upload"
-          className={ACCENT_CTA}
-          style={{
-            backgroundColor: "var(--frame-accent)",
-            color: "var(--frame-on-accent)",
-          }}
-        >
-          Upload a roll
-        </Link>
+        <p className="mt-1.5 max-w-md text-sm text-secondary">
+          {TAGS_ENABLED
+            ? "Find rounds by position or technique."
+            : "Upload a sparring clip and review the moments that changed the round."}
+        </p>
       </header>
 
       {error && (
