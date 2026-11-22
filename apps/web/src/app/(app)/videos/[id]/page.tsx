@@ -15,6 +15,9 @@ import type {
   EditorAiTag,
   EditorOverride,
 } from "@/components/tags/TagManagerDialog";
+import { EditableRollTitle } from "@/components/title/EditableRollTitle";
+import { AITitleSuggestion } from "@/components/title/AITitleSuggestion";
+import type { TitleSource } from "@/components/title/TitleProvenance";
 import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
 import {
   effectiveTagsFor,
@@ -32,6 +35,9 @@ type VideoView = {
   gi_type: string | null;
   starting_position: string | null;
   created_at: string;
+  // Present only when LIBRARY_EDITING (columns exist after migration 0004).
+  title_source?: TitleSource | null;
+  ai_title_suggestion?: string | null;
 };
 
 type ReportView = {
@@ -82,11 +88,12 @@ export default async function VideoReportPage({
     redirect("/login");
   }
 
+  const videoColumns = LIBRARY_EDITING
+    ? "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at, title_source, ai_title_suggestion"
+    : "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at";
   const { data: videoData } = await supabase
     .from("videos")
-    .select(
-      "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at",
-    )
+    .select(videoColumns)
     .eq("id", id)
     .maybeSingle();
   const video = videoData as VideoView | null;
@@ -208,9 +215,17 @@ export default async function VideoReportPage({
       </Link>
 
       <header className="mt-4">
-        <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
-          {video.title}
-        </h1>
+        {LIBRARY_EDITING ? (
+          <EditableRollTitle
+            videoId={video.id}
+            title={video.title}
+            source={video.title_source ?? "legacy"}
+          />
+        ) : (
+          <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
+            {video.title}
+          </h1>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
           {video.belt_level && <BeltChip belt={video.belt_level} />}
           {giLabel && (
@@ -223,6 +238,15 @@ export default async function VideoReportPage({
           <span className="text-muted">{formatDate(video.created_at)}</span>
         </div>
       </header>
+
+      {LIBRARY_EDITING &&
+        video.ai_title_suggestion &&
+        video.ai_title_suggestion !== video.title && (
+          <AITitleSuggestion
+            videoId={video.id}
+            suggestion={video.ai_title_suggestion}
+          />
+        )}
 
       {report ? (
         <>
