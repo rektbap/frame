@@ -68,6 +68,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+  // Did the user author/edit the title, or is it still the filename prefill?
+  // Drives title_source so AI auto-naming only ever touches an untouched title.
+  const [titleTouched, setTitleTouched] = useState(false);
   const [goal, setGoal] = useState<AnalysisGoal>(ANALYSIS_GOALS[0].value);
   const [belt, setBelt] = useState<BeltLevel | "">(
     (initialBelt ?? "") as BeltLevel | "",
@@ -211,6 +214,8 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       startingPosition: position || null,
       analysisGoal: goal,
       hasThumbnail,
+      originalFilename: file.name.slice(0, 255),
+      titleSource: titleTouched ? "user" : "filename",
     });
 
     if (result.error) {
@@ -321,7 +326,10 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
           maxLength={200}
           disabled={busy}
           placeholder="e.g. Tuesday rounds — vs. bigger guy"
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setTitleTouched(true);
+          }}
           className={SELECT_CLASS}
         />
       </div>

@@ -2,9 +2,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { analyzeVideo, describeError, withRetry } from "@/lib/gemini/analyze";
 import { validateReport } from "@/lib/gemini/report";
 import { extractTags } from "@/lib/gemini/tags";
+import { extractTitle } from "@/lib/gemini/titles";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 import { TAG_TAXONOMY_VERSION } from "@frame/core/taxonomy/tags";
-import { TAGS_ENABLED } from "@/lib/flags";
+import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
 
 // Orchestrates one analysis run in the background (not awaited by the route):
 // download the video → Gemini pipeline → validate (with one repair pass) →
@@ -150,6 +151,36 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         }
       } catch {
         // Tags are additive; a failure here must never touch the saved report.
+      }
+    }
+
+    // Roll title — additive and best-effort, parsed from the SAME response. We
+    // ALWAYS record the suggestion (so the detail page can offer it later), then
+    // auto-apply it ONLY to a title the user never touched, via a race-safe
+    // conditional update: a user who renamed during analysis has title_source
+    // 'user', so the guarded UPDATE is a no-op and their title is preserved. On
+    // reanalysis the guard also protects an already-applied 'ai' title.
+    if (LIBRARY_EDITING) {
+      try {
+        const aiTitle = extractTitle(rawResponse);
+        if (aiTitle) {
+          await admin
+            .from("videos")
+            .update({ ai_title_suggestion: aiTitle })
+            .eq("id", videoId);
+          await admin
+            .from("videos")
+            .update({
+              title: aiTitle,
+              title_source: "ai",
+              title_updated_at: new Date().toISOString(),
+            })
+            .eq("id", videoId)
+            .eq("user_id", video.user_id)
+            .eq("title_source", "filename");
+        }
+      } catch {
+        // Title is additive; a failure here must never touch the saved report.
       }
     }
   } catch (err) {

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createVideoSchema, type CreateVideoInput } from "@frame/core/schema/forms";
+import { LIBRARY_EDITING } from "@/lib/flags";
 
 export type CreateVideoResult = { error: string | null; videoId?: string };
 
@@ -46,6 +47,17 @@ export async function createVideo(
     starting_position: v.startingPosition ?? null,
     analysis_goal: v.analysisGoal,
     thumbnail_path: thumbnailPath,
+    // Title provenance columns only exist once migration 0004 is applied, which
+    // happens together with turning the flag on. Gating the write keeps flag-off
+    // uploads byte-identical to before and independent of that migration.
+    // Protective default: only a title the client reports as filename-sourced is
+    // eligible for AI auto-rename; anything else stays as the user left it.
+    ...(LIBRARY_EDITING
+      ? {
+          original_filename: v.originalFilename ?? null,
+          title_source: v.titleSource ?? "user",
+        }
+      : {}),
   });
 
   if (error) {

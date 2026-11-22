@@ -5,12 +5,18 @@ import {
   BJJ_POSITIONS,
 } from "@frame/core/constants";
 import { POSITION_SLUGS, TECHNIQUE_SLUGS } from "@frame/core/taxonomy/tags";
-import { TAGS_ENABLED } from "@/lib/flags";
+import { TITLE_MAX } from "@frame/core/schema/titles";
+import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
 
 // Bump this whenever the prompt changes; each job stores the version that
 // produced it (analysis_jobs.prompt_version). The tag-capable builder is "v2";
-// with the flag off the prompt is byte-for-byte the original "v1".
-export const PROMPT_VERSION = TAGS_ENABLED ? "v2" : "v1";
+// with the flag off the prompt is byte-for-byte the original "v1". "v3" adds the
+// suggested roll title (library editing) on top of tags.
+export const PROMPT_VERSION = LIBRARY_EDITING
+  ? "v3"
+  : TAGS_ENABLED
+    ? "v2"
+    : "v1";
 
 // Shape of one full-roll library tag (detected_tags). Kept separate from the
 // report schema + repair pass so tag wording never affects report validation.
@@ -93,6 +99,22 @@ detected_tags rules:
 - Zero tags is acceptable. Do not pad the list.`
     : "";
 
+  const titleSection = LIBRARY_EDITING
+    ? `
+
+## Roll title — "suggested_title" (separate from the report and tags)
+In the SAME JSON object, add a short, factual library title that names what this roll was mostly about:
+- "suggested_title": string, at most ${TITLE_MAX} characters. Name the roll by the dominant position/technique battle across the WHOLE round (e.g. "Half guard retention vs knee-cut pressure", "Closed guard armbar hunting", "Back-take scrambles from turtle"). Use neutral BJJ vocabulary.
+- "title_supported": boolean — true only if the footage clearly supports this title; false if it is too unclear to name confidently.
+- "title_rationale": string — one short clause on the recurring pattern you named it for.
+
+suggested_title rules:
+- Base it on the OVERALL roll, not a single fabricated detail. Do not invent a submission, sweep, or outcome you cannot actually see.
+- Do not attribute anything to a named person or guess who the uploader is.
+- Do not use generic names like "BJJ sparring", "Training session", or "Roll". If you cannot name it specifically, set "title_supported" to false.
+- Keep it under ${TITLE_MAX} characters.`
+    : "";
+
   return `You are a conservative Brazilian jiu-jitsu (BJJ) video reviewer. Analyze the attached video as a single BJJ sparring round (a "roll") from the perspective of the athlete who uploaded it.
 
 Return JSON ONLY — a single JSON object (not an array), no markdown, no code fences, no commentary outside the JSON.
@@ -109,7 +131,7 @@ Identify ONLY the 3 highest-leverage moments that most changed the round. Return
 Use approximate timestamps from the video's own clock (e.g. "1:12"). Classify each moment's position and event using ONLY the taxonomies below. For "likely_cause", prefer a term from the failure-cause list when one fits; otherwise describe the cause in the same conservative style.
 
 ## Output JSON schema
-${REPORT_SCHEMA_TEXT}${TAGS_ENABLED ? '\n\nThe SAME JSON object must also include a top-level "detected_tags" array — see "Full-roll tags" below.' : ""}
+${REPORT_SCHEMA_TEXT}${TAGS_ENABLED ? '\n\nThe SAME JSON object must also include a top-level "detected_tags" array — see "Full-roll tags" below.' : ""}${LIBRARY_EDITING ? '\n\nThe SAME JSON object must also include top-level "suggested_title", "title_supported", and "title_rationale" — see "Roll title" below.' : ""}
 
 ## Positions taxonomy
 ${bulletList(BJJ_POSITIONS)}
@@ -127,7 +149,7 @@ ${bulletList(BJJ_FAILURE_CAUSES)}
 - Prefer "likely" language when uncertain. Do not claim certainty when visibility is poor.
 - Do not overpraise the athlete. Be direct and technical.
 - Use BJJ-specific vocabulary appropriate for a blue/purple belt hobbyist.
-- Tailor the analysis to the athlete's stated goal above.${tagSection}`;
+- Tailor the analysis to the athlete's stated goal above.${tagSection}${titleSection}`;
 }
 
 // Standalone tag-only prompt for backfilling existing rolls ("Generate tags"):
