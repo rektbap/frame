@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { validateManualTitle, TITLE_MAX } from "@frame/core/schema/titles";
@@ -40,6 +41,12 @@ export async function updateTitle(input: {
     .maybeSingle();
   if (error) return { error: "Could not save your title. Try again." };
   if (!data) return { error: "Roll not found." };
+
+  // The title shows on the dashboard too; invalidate both routes so the new
+  // title isn't stale there after the edit (router.refresh only covers the
+  // detail page the editor lives on).
+  revalidatePath("/dashboard");
+  revalidatePath(`/videos/${parsed.data.videoId}`);
 
   return { error: null, title: clean };
 }

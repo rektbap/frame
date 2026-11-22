@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { canonicalTag } from "@frame/core/taxonomy/tags";
@@ -136,5 +137,11 @@ export async function saveTagEdits(
     const ins = await supabase.from("user_tag_overrides").insert(rows);
     if (ins.error) return { error: ins.error.message };
   }
+
+  // Effective tags render on the dashboard cards too; invalidate both routes so
+  // the edited tag set isn't stale there after the edit.
+  revalidatePath("/dashboard");
+  revalidatePath(`/videos/${videoId}`);
+
   return { error: null };
 }
