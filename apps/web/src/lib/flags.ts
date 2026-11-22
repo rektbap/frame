@@ -13,3 +13,6 @@ export const TAGS_ENABLED = process.env.NEXT_PUBLIC_TAGS_ENABLED === "true";
 // exactly as before. Gating + rollback work like TAGS_ENABLED (see note above).
 export const LIBRARY_EDITING =
   process.env.NEXT_PUBLIC_LIBRARY_EDITING === "true";
+
+// Touched 2026-11-22 to force a clean Vercel build that re-inlines
+// NEXT_PUBLIC_LIBRARY_EDITING after enabling it in the project env.
