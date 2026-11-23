@@ -13,6 +13,7 @@ type Extra = {
   apiUrl?: string | null;
   supabaseUrl?: string | null;
   supabaseAnonKey?: string | null;
+  maxUploadMb?: string | null;
 };
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
@@ -23,10 +24,20 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+// A positive integer from a string env value, else the fallback. Mirrors the
+// web's `Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50")` with a guard
+// against a blank/garbage value quietly disabling the cap.
+function posIntOr(value: unknown, fallback: number): number {
+  const n = Number(str(value));
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
 export const env = {
   apiUrl: str(extra.apiUrl),
   supabaseUrl: str(extra.supabaseUrl),
   supabaseAnonKey: str(extra.supabaseAnonKey),
+  // Default 50 MB — the free-tier 'rolls' bucket ceiling.
+  maxUploadMb: posIntOr(extra.maxUploadMb, 50),
 } as const;
 
 // True once a value is present — handy for surfacing config state without
