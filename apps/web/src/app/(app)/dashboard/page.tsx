@@ -62,20 +62,48 @@ export default async function DashboardPage({
     }
   }
 
+  // Fetch the independent per-roll data concurrently — thumbnail signed URLs,
+  // library tags, tag overrides, and v1 backfill candidates — instead of running
+  // these round-trips one after another.
+  const withThumbs = videos.filter((v) => v.thumbnail_path);
+  const [thumbRes, tagRes, ovRes, v1Res] = await Promise.all([
+    withThumbs.length > 0
+      ? supabase.storage
+          .from("rolls")
+          .createSignedUrls(
+            withThumbs.map((v) => v.thumbnail_path as string),
+            60 * 60, // 1 hour
+          )
+      : Promise.resolve({ data: null }),
+    TAGS_ENABLED && videos.length > 0
+      ? supabase
+          .from("roll_tags")
+          .select("video_id, category, slug, confidence, evidence_seconds")
+          .in("confidence", ["high", "medium"])
+      : Promise.resolve({ data: null }),
+    TAGS_ENABLED && LIBRARY_EDITING && videos.length > 0
+      ? supabase
+          .from("user_tag_overrides")
+          .select(
+            "video_id, category, action, normalized_key, slug, label, is_custom",
+          )
+      : Promise.resolve({ data: null }),
+    TAGS_ENABLED && videos.length > 0
+      ? supabase
+          .from("analysis_jobs")
+          .select("video_id")
+          .eq("status", "completed")
+          .eq("prompt_version", "v1")
+      : Promise.resolve({ data: null }),
+  ]);
+
   // Sign the private thumbnail objects so the dashboard can render real frames.
   // Older rolls (and undecodable uploads) have no thumbnail and fall back to the
   // branded placeholder. Map each video id to its signed URL (or null).
   const thumbUrls: Record<string, string | null> = {};
-  const withThumbs = videos.filter((v) => v.thumbnail_path);
-  if (withThumbs.length > 0) {
-    const { data: signed } = await supabase.storage
-      .from("rolls")
-      .createSignedUrls(
-        withThumbs.map((v) => v.thumbnail_path as string),
-        60 * 60, // 1 hour
-      );
+  if (thumbRes.data) {
     const urlByPath = new Map(
-      (signed ?? [])
+      thumbRes.data
         .filter((s) => !s.error && s.signedUrl)
         .map((s) => [s.path as string, s.signedUrl]),
     );
@@ -97,10 +125,7 @@ export default async function DashboardPage({
     techniques: TagFilterOption[];
   } = { positions: [], techniques: [] };
   if (TAGS_ENABLED && videos.length > 0) {
-    const { data: tagRows } = await supabase
-      .from("roll_tags")
-      .select("video_id, category, slug, confidence, evidence_seconds")
-      .in("confidence", ["high", "medium"]);
+    const tagRows = tagRes.data as RollTagLite[] | null;
     const aiByVideo: Record<string, RollTagLite[]> = {};
     for (const t of (tagRows ?? []) as RollTagLite[]) {
       (aiByVideo[t.video_id] ??= []).push(t);
@@ -108,11 +133,7 @@ export default async function DashboardPage({
 
     const ovByVideo: Record<string, RawOverride[]> = {};
     if (LIBRARY_EDITING) {
-      const { data: ovRows } = await supabase
-        .from("user_tag_overrides")
-        .select(
-          "video_id, category, action, normalized_key, slug, label, is_custom",
-        );
+      const ovRows = ovRes.data as (RawOverride & { video_id: string })[] | null;
       for (const o of (ovRows ?? []) as (RawOverride & { video_id: string })[]) {
         (ovByVideo[o.video_id] ??= []).push(o);
       }
@@ -150,11 +171,7 @@ export default async function DashboardPage({
   // yet → offer a one-click backfill ("Generate tags").
   let backfillable: string[] = [];
   if (TAGS_ENABLED && videos.length > 0) {
-    const { data: v1jobs } = await supabase
-      .from("analysis_jobs")
-      .select("video_id")
-      .eq("status", "completed")
-      .eq("prompt_version", "v1");
+    const v1jobs = v1Res.data as Array<{ video_id: string }> | null;
     const v1 = new Set((v1jobs ?? []).map((j) => j.video_id as string));
     backfillable = videos
       .filter((v) => v1.has(v.id) && (tagsByVideo[v.id]?.length ?? 0) === 0)

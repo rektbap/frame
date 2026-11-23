@@ -106,51 +106,79 @@ export default async function VideoReportPage({
   const videoColumns = LIBRARY_EDITING
     ? "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at, title_source, ai_title_suggestion"
     : "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at";
-  const { data: videoData } = await supabase
-    .from("videos")
-    .select(videoColumns)
-    .eq("id", id)
-    .maybeSingle();
-  const video = videoData as VideoView | null;
+  // video + report are independent (both key off the roll id) → fetch concurrently.
+  // The report uses base columns only (always present); the 0006 attribution
+  // columns are fetched separately + best-effort below, so a missing column or a
+  // stale PostgREST schema cache can never blank out the report view.
+  const [videoRes, reportRes] = await Promise.all([
+    supabase.from("videos").select(videoColumns).eq("id", id).maybeSingle(),
+    supabase
+      .from("analysis_reports")
+      .select(
+        "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
+      )
+      .eq("video_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const video = videoRes.data as VideoView | null;
   if (!video) {
     notFound();
   }
-
-  // Core report uses the base columns only (always present). Attribution columns
-  // from migration 0006 are fetched separately + best-effort below, so a missing
-  // column or a stale PostgREST schema cache can never blank out the report view.
-  const { data: reportData } = await supabase
-    .from("analysis_reports")
-    .select(
-      "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
-    )
-    .eq("video_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const report = reportData as ReportView | null;
+  const report = reportRes.data as ReportView | null;
 
   let insights: ReportInsightView[] = [];
   const feedbackByInsight: Record<string, InsightFeedbackView> = {};
   if (report) {
-    const { data: insightData } = await supabase
-      .from("report_insights")
-      .select(
-        "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
-      )
-      .eq("report_id", report.id)
-      .order("ordinal", { ascending: true });
-    insights = (insightData ?? []) as ReportInsightView[];
+    // insights + report-level attribution are independent → fetch concurrently.
+    // The attribution query is best-effort: swallowed if the 0006 columns aren't
+    // visible yet (stale schema cache / partial migration), leaving the core
+    // report + insights intact.
+    const [insightsRes, reportAttrRes] = await Promise.all([
+      supabase
+        .from("report_insights")
+        .select(
+          "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
+        )
+        .eq("report_id", report.id)
+        .order("ordinal", { ascending: true }),
+      ATHLETE_ID_ENABLED
+        ? supabase
+            .from("analysis_reports")
+            .select("identity_version, subject_attribution")
+            .eq("id", report.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    insights = (insightsRes.data ?? []) as ReportInsightView[];
+
+    const reportAttr = reportAttrRes.data as {
+      identity_version?: number | null;
+      subject_attribution?: { status?: string } | null;
+    } | null;
+    if (reportAttr) {
+      report.identity_version = reportAttr.identity_version ?? null;
+      report.subject_attribution = reportAttr.subject_attribution ?? null;
+    }
 
     if (insights.length > 0) {
-      const { data: feedbackData } = await supabase
-        .from("insight_feedback")
-        .select("insight_id, rating, comment")
-        .in(
-          "insight_id",
-          insights.map((insight) => insight.id),
-        );
-      const rows = (feedbackData ?? []) as Array<{
+      const ids = insights.map((i) => i.id);
+      // feedback + per-insight attribution both key off the insight ids.
+      const [feedbackRes, attrRowsRes] = await Promise.all([
+        supabase
+          .from("insight_feedback")
+          .select("insight_id, rating, comment")
+          .in("insight_id", ids),
+        ATHLETE_ID_ENABLED
+          ? supabase
+              .from("report_insights")
+              .select("id, perspective, attribution_status")
+              .in("id", ids)
+          : Promise.resolve({ data: null }),
+      ]);
+
+      const rows = (feedbackRes.data ?? []) as Array<{
         insight_id: string;
         rating: InsightRating;
         comment: string | null;
@@ -161,52 +189,24 @@ export default async function VideoReportPage({
           comment: row.comment,
         };
       }
-    }
 
-    // Athlete-ID attribution — fetched separately + best-effort. If these 0006
-    // columns aren't visible yet (stale schema cache / partial migration), the
-    // query errors are swallowed and the core report/insights still render.
-    if (ATHLETE_ID_ENABLED) {
-      const { data: reportAttr } = await supabase
-        .from("analysis_reports")
-        .select("identity_version, subject_attribution")
-        .eq("id", report.id)
-        .maybeSingle();
-      if (reportAttr) {
-        report.identity_version =
-          (reportAttr.identity_version as number | null) ?? null;
-        report.subject_attribution =
-          (reportAttr.subject_attribution as { status?: string } | null) ?? null;
-      }
-      if (insights.length > 0) {
-        const { data: attrRows } = await supabase
-          .from("report_insights")
-          .select("id, perspective, attribution_status")
-          .in(
-            "id",
-            insights.map((i) => i.id),
-          );
-        if (attrRows) {
-          const byId = new Map(
-            (
-              attrRows as Array<{
-                id: string;
-                perspective: ReportInsightView["perspective"];
-                attribution_status: ReportInsightView["attribution_status"];
-              }>
-            ).map((r) => [r.id, r]),
-          );
-          insights = insights.map((i) => {
-            const a = byId.get(i.id);
-            return a
-              ? {
-                  ...i,
-                  perspective: a.perspective,
-                  attribution_status: a.attribution_status,
-                }
-              : i;
-          });
-        }
+      const attrRows = attrRowsRes.data as Array<{
+        id: string;
+        perspective: ReportInsightView["perspective"];
+        attribution_status: ReportInsightView["attribution_status"];
+      }> | null;
+      if (attrRows) {
+        const byId = new Map(attrRows.map((r) => [r.id, r]));
+        insights = insights.map((i) => {
+          const a = byId.get(i.id);
+          return a
+            ? {
+                ...i,
+                perspective: a.perspective,
+                attribution_status: a.attribution_status,
+              }
+            : i;
+        });
       }
     }
   }
