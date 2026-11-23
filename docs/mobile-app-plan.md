@@ -84,13 +84,25 @@ Workspace tooling: npm workspaces (already set up in Phase 1).
 4. **Rolls.** List the user's videos with status, polling, pull-to-refresh. The
    shared `VideoRow` type now includes `belt_level` and `gi_type` — surface them
    on the roll cards.
-5. **Upload from Photos/Files.** `expo-image-picker` (Photos, videos) +
-   `expo-document-picker` (Files) → size validation → resumable upload to
-   storage → create `videos` row → auto-start analysis. **Reuse the web's
-   video-acceptance rule** (accept by extension when the MIME type is empty — the
-   `VIDEO_EXT` check added for phone-gallery files); consider lifting that helper
-   into `core` so web + mobile share one rule. Respect `NEXT_PUBLIC_MAX_UPLOAD_MB`
-   (50 MB free-tier cap).
+5. **✅ Upload from Photos/Files.** Done (not merged). `expo-image-picker`
+   (Photos, videos) + `expo-document-picker` (Files) → shared-rule validation →
+   upload to the `rolls` Storage bucket (authed client, RLS, `{user_id}/{id}.{ext}`,
+   real progress) → create the `videos` row (RLS-scoped) → trigger analysis.
+   - The video-acceptance rule was **lifted into `@frame/core/video`**
+     (`isVideoFile` / `videoExtOf` / `titleFromName`, incl. the empty-MIME
+     phone-gallery case); mobile uses it. Web still has its own copy —
+     **follow-up (web line): de-dupe web onto `@frame/core/video`.**
+   - Size cap via `EXPO_PUBLIC_MAX_UPLOAD_MB` (default 50). Mobile does **not**
+     compress large clips yet (web does, in-browser) — over-cap clips are rejected
+     with guidance. **Follow-up: native client-side compression.**
+   - **Analysis trigger is BLOCKED on a web-side change** (not a mobile bug): the
+     web `POST /api/analyze` authenticates via SSR session cookies, which the
+     native (bearer-token) client doesn't have. Phase 5 does everything up to the
+     trigger and leaves it as an honest, clearly-marked seam (`src/lib/analysis.ts`,
+     `TODO(phase5)`) — the roll lands as "Uploaded" and the user starts analysis
+     from the web. **Decision for the user + web line: make `/api/analyze` (and
+     `/api/jobs/[id]`) accept `Authorization: Bearer <access token>`**, then wire
+     the trigger and reuse it for the rolls-list retry stub.
 6. **Report.** Native video player + tap-to-seek moment timeline + insight cards
    + feedback. Insight/confidence styling follows the v2 tokens.
 7. **Settings.** Belt level (one-click, with the accent updating live to match —
