@@ -28,6 +28,9 @@ const config: ExpoConfig = {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "",
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
+    // Upload size cap in MB (mirrors web's NEXT_PUBLIC_MAX_UPLOAD_MB). The 'rolls'
+    // Storage bucket is capped at 50 MB on the free tier; keep this in step.
+    maxUploadMb: process.env.EXPO_PUBLIC_MAX_UPLOAD_MB ?? "",
   },
 };
 
