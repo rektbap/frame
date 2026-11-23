@@ -20,7 +20,17 @@ import { EditableRollTitle } from "@/components/title/EditableRollTitle";
 import { DeleteRoll } from "@/components/DeleteRoll";
 import { AITitleSuggestion } from "@/components/title/AITitleSuggestion";
 import type { TitleSource } from "@/components/title/TitleProvenance";
-import { TAGS_ENABLED, LIBRARY_EDITING, LOCALES_ENABLED } from "@/lib/flags";
+import {
+  TAGS_ENABLED,
+  LIBRARY_EDITING,
+  LOCALES_ENABLED,
+  ATHLETE_ID_ENABLED,
+} from "@/lib/flags";
+import {
+  RollIdentityPanel,
+  type RollIdentityState,
+} from "@/components/athlete/RollIdentityPanel";
+import type { AthleteIdentityMode } from "@frame/core/schema/athleteIdentity";
 import { getOrCreateReportTranslation } from "@/lib/report-localization/translate";
 import { ReportTranslationNotice } from "@/components/report/ReportTranslationNotice";
 import {
@@ -54,6 +64,9 @@ type ReportView = {
   next_training_focus: string;
   caveats: string[] | null;
   created_at: string;
+  // Present only when ATHLETE_ID_ENABLED (columns exist after migration 0006).
+  identity_version?: number | null;
+  subject_attribution?: { status?: string } | null;
 };
 
 const SIGNED_URL_TTL = 60 * 60; // 1 hour
@@ -103,11 +116,12 @@ export default async function VideoReportPage({
     notFound();
   }
 
+  const reportColumns: string = ATHLETE_ID_ENABLED
+    ? "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at, identity_version, subject_attribution"
+    : "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at";
   const { data: reportData } = await supabase
     .from("analysis_reports")
-    .select(
-      "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
-    )
+    .select(reportColumns)
     .eq("video_id", id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -117,14 +131,17 @@ export default async function VideoReportPage({
   let insights: ReportInsightView[] = [];
   const feedbackByInsight: Record<string, InsightFeedbackView> = {};
   if (report) {
+    // Typed as `string` (not a string literal) so Supabase's type-level column
+    // parser doesn't choke on the long list; the row shape is cast below.
+    const insightColumns: string = ATHLETE_ID_ENABLED
+      ? "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes, perspective, attribution_status"
+      : "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes";
     const { data: insightData } = await supabase
       .from("report_insights")
-      .select(
-        "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
-      )
+      .select(insightColumns)
       .eq("report_id", report.id)
       .order("ordinal", { ascending: true });
-    insights = (insightData ?? []) as ReportInsightView[];
+    insights = (insightData ?? []) as unknown as ReportInsightView[];
 
     if (insights.length > 0) {
       const { data: feedbackData } = await supabase
@@ -191,6 +208,66 @@ export default async function VideoReportPage({
     .from("rolls")
     .createSignedUrl(video.storage_path, SIGNED_URL_TTL);
   const videoUrl = signed?.signedUrl ?? null;
+
+  // Athlete identity (flag-gated). Staleness is DERIVED: the report carries the
+  // identity version it ran for, compared to the row's current version — so an
+  // edit (which bumps the version) marks the existing report stale with no extra
+  // write, and a late job renders stale rather than masquerading as current.
+  let identityPanel: {
+    state: RollIdentityState;
+    mode: AthleteIdentityMode | null;
+    description: string | null;
+    anchorSeconds: number | null;
+    anchorXNorm: number | null;
+    anchorYNorm: number | null;
+  } | null = null;
+  if (ATHLETE_ID_ENABLED) {
+    const { data: idData } = await supabase
+      .from("roll_athlete_identity")
+      .select(
+        "version, mode, anchor_seconds, anchor_x_norm, anchor_y_norm, description",
+      )
+      .eq("video_id", id)
+      .maybeSingle();
+    const idRow = idData as {
+      version: number;
+      mode: AthleteIdentityMode;
+      anchor_seconds: number | null;
+      anchor_x_norm: number | null;
+      anchor_y_norm: number | null;
+      description: string | null;
+    } | null;
+
+    let identityState: RollIdentityState | null = null;
+    if (!idRow) {
+      identityState = report ? "legacy" : null;
+    } else if (idRow.mode === "general") {
+      identityState = "general";
+    } else if (report) {
+      const stale =
+        report.identity_version == null ||
+        report.identity_version !== idRow.version;
+      const status = report.subject_attribution?.status;
+      identityState = stale
+        ? "stale"
+        : status === "uncertain" || status === "unavailable"
+          ? "uncertain"
+          : "supported";
+    } else {
+      identityState = "pending";
+    }
+
+    if (identityState) {
+      identityPanel = {
+        state: identityState,
+        mode: idRow?.mode ?? null,
+        description: idRow?.description ?? null,
+        anchorSeconds: idRow?.anchor_seconds ?? null,
+        anchorXNorm: idRow?.anchor_x_norm ?? null,
+        anchorYNorm: idRow?.anchor_y_norm ?? null,
+      };
+    }
+  }
 
   const giLabel = video.gi_type
     ? video.gi_type === "no_gi"
@@ -289,6 +366,19 @@ export default async function VideoReportPage({
         </div>
         <DeleteRoll videoId={video.id} title={video.title} />
       </header>
+
+      {identityPanel && (
+        <RollIdentityPanel
+          videoId={video.id}
+          videoSrc={videoUrl}
+          state={identityPanel.state}
+          mode={identityPanel.mode}
+          description={identityPanel.description}
+          anchorSeconds={identityPanel.anchorSeconds}
+          anchorXNorm={identityPanel.anchorXNorm}
+          anchorYNorm={identityPanel.anchorYNorm}
+        />
+      )}
 
       {LIBRARY_EDITING &&
         video.ai_title_suggestion &&

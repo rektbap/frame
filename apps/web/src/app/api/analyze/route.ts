@@ -4,6 +4,7 @@ import { authenticateRequest } from "@/lib/auth/apiAuth";
 import { runAnalysis } from "@/lib/jobs/runAnalysis";
 import { failIfStale } from "@/lib/jobs/stale";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
+import { ATHLETE_ID_ENABLED } from "@/lib/flags";
 
 const bodySchema = z.object({ videoId: z.uuid() });
 
@@ -63,6 +64,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ jobId: active.id, status: "processing" });
   }
 
+  // Snapshot the athlete-identity selection onto the job (flag-gated). This frozen
+  // copy is what runAnalysis analyzes against, and identity_version is compared to
+  // the roll's current version at display time to derive staleness.
+  let identityVersion: number | null = null;
+  let identitySnapshot: Record<string, unknown> | null = null;
+  if (ATHLETE_ID_ENABLED) {
+    const { data: identity } = await supabase
+      .from("roll_athlete_identity")
+      .select(
+        "version, mode, anchor_seconds, anchor_x_norm, anchor_y_norm, description, reference_frame_path",
+      )
+      .eq("video_id", videoId)
+      .maybeSingle();
+    if (identity) {
+      identityVersion = identity.version;
+      identitySnapshot = identity;
+    }
+  }
+
   const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
   const { data: job, error: jobErr } = await supabase
     .from("analysis_jobs")
@@ -72,6 +92,8 @@ export async function POST(request: Request) {
       status: "processing",
       prompt_version: PROMPT_VERSION,
       model_name: model,
+      identity_version: identityVersion,
+      identity_snapshot: identitySnapshot,
     })
     .select("id")
     .single();

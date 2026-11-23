@@ -22,3 +22,11 @@ export const LIBRARY_EDITING =
 // so the next-intl refactor ships invisibly (English) and French turns on with
 // a single env flip + fresh build, exactly like TAGS_ENABLED / LIBRARY_EDITING.
 export const LOCALES_ENABLED = process.env.NEXT_PUBLIC_LOCALES_ENABLED === "true";
+
+// Athlete identification: let the uploader point at which grappler they are (tap
+// a paused frame / describe / general-only) so AI coaching is attributed to the
+// right person. Default off; when off there is no identity UI on upload or the
+// roll page, the analysis prompt and PROMPT_VERSION are unchanged, and the
+// additive 0006 columns/table stay unused — the app behaves exactly as before.
+// Gating + rollback work like TAGS_ENABLED (see note above).
+export const ATHLETE_ID_ENABLED = process.env.NEXT_PUBLIC_ATHLETE_ID === "true";

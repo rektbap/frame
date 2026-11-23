@@ -23,7 +23,42 @@ export type ReportInsightView = {
   drill: string;
   confidence: "low" | "medium" | "high";
   visibility_notes: string | null;
+  // Athlete identification (null on pre-feature + general reports).
+  perspective?: "user" | "opponent" | "neutral" | null;
+  attribution_status?: "supported" | "uncertain" | "unavailable" | null;
 };
+
+// Whose action a moment is. A supported "user" claim is accented ("You"); an
+// opponent/neutral/unsupported moment is a muted neutral observation.
+function PerspectiveBadge({
+  perspective,
+  status,
+  youLabel,
+  neutralLabel,
+}: {
+  perspective: "user" | "opponent" | "neutral";
+  status: "supported" | "uncertain" | "unavailable" | null;
+  youLabel: string;
+  neutralLabel: string;
+}) {
+  const isYou = perspective === "user" && status === "supported";
+  return (
+    <span
+      className="rounded-[var(--round-chip)] border px-2 py-0.5 text-[11px] font-medium"
+      style={
+        isYou
+          ? {
+              borderColor: "color-mix(in srgb, var(--frame-accent) 50%, transparent)",
+              color: "var(--frame-accent)",
+              background: "color-mix(in srgb, var(--frame-accent) 10%, transparent)",
+            }
+          : { borderColor: "var(--line)", color: "var(--muted)" }
+      }
+    >
+      {isYou ? youLabel : neutralLabel}
+    </span>
+  );
+}
 
 function Field({
   label,
@@ -56,6 +91,7 @@ export function InsightCard({
   feedback: InsightFeedbackView | null;
 }) {
   const t = useTranslations("report");
+  const tId = useTranslations("athleteId");
   return (
     <article className="rounded-[var(--round-surface)] border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -70,7 +106,17 @@ export function InsightCard({
             {cap(insight.position)} → {insight.event}
           </span>
         </div>
-        <ConfidenceBadge level={insight.confidence} />
+        <div className="flex items-center gap-2">
+          {insight.perspective != null && (
+            <PerspectiveBadge
+              perspective={insight.perspective}
+              status={insight.attribution_status ?? null}
+              youLabel={tId("perspectiveYou")}
+              neutralLabel={tId("perspectiveNeutral")}
+            />
+          )}
+          <ConfidenceBadge level={insight.confidence} />
+        </div>
       </div>
 
       <dl className="mt-4 grid gap-3">

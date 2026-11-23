@@ -1,6 +1,10 @@
 import { getGeminiClient, withRetry } from "@/lib/gemini/analyze";
-import { REPORT_SCHEMA_TEXT } from "@/lib/gemini/prompt";
+import {
+  REPORT_SCHEMA_TEXT,
+  SUBJECT_ATTRIBUTION_SCHEMA_TEXT,
+} from "@/lib/gemini/prompt";
 import { reportSchema, type Report } from "@frame/core/schema/report";
+import { ATHLETE_ID_ENABLED } from "@/lib/flags";
 
 export type ValidationIssue = { path: string; message: string };
 
@@ -53,10 +57,15 @@ async function repairReportJson(
 ): Promise<string> {
   const ai = getGeminiClient();
   const issuesText = issues.map((i) => `- ${i.path}: ${i.message}`).join("\n");
+  // When athlete ID is on, keep the attribution fields in the repair schema so a
+  // repair pass preserves (not strips) subject_attribution / per-insight fields.
+  const schemaText = ATHLETE_ID_ENABLED
+    ? `${REPORT_SCHEMA_TEXT}\n\nThe object may also include, and you must preserve if present:\n${SUBJECT_ATTRIBUTION_SCHEMA_TEXT}`
+    : REPORT_SCHEMA_TEXT;
   const prompt = `The following text was meant to be a single JSON object matching the schema below, but it failed validation. Return ONLY a corrected JSON object (a single object, not an array; no markdown; no commentary) that satisfies the schema and fixes the listed problems. Do not invent new analysis content — keep the original observations and only fix structure or fields.
 
 ## Schema
-${REPORT_SCHEMA_TEXT}
+${schemaText}
 
 ## Validation errors
 ${issuesText}

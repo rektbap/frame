@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { createVideo } from "@/lib/videos/actions";
+import { saveAthleteIdentity } from "@/lib/videos/athleteIdentity";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
 import { capturePoster } from "@/lib/video/thumbnail";
@@ -19,6 +20,13 @@ import {
   type BeltLevel,
   type GiType,
 } from "@frame/core/constants";
+import { ATHLETE_ID_ENABLED } from "@/lib/flags";
+import {
+  AthleteIdentitySection,
+  EMPTY_IDENTITY,
+  identityError,
+  type AthleteIdentityValue,
+} from "@/components/athlete/AthleteIdentitySection";
 
 // The final uploaded blob must fit the Storage bucket (50 MB). Larger originals
 // are downscaled in the browser first (see lib/video/compress), so the picker
@@ -75,6 +83,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   const tGi = useTranslations("gi");
   const tBelts = useTranslations("belts");
   const tPos = useTranslations("positions");
+  const tId = useTranslations("athleteId");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
@@ -88,6 +97,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   );
   const [gi, setGi] = useState<GiType | "">("");
   const [position, setPosition] = useState("");
+  // Athlete identification (flag-gated). Reset whenever the chosen file changes,
+  // since the anchor + captured frame belong to a specific video.
+  const [identity, setIdentity] = useState<AthleteIdentityValue>(EMPTY_IDENTITY);
 
   const [dragging, setDragging] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -113,6 +125,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       return;
     }
     setFile(f);
+    setIdentity(EMPTY_IDENTITY);
     if (!title.trim()) setTitle(titleFromName(f.name));
   }
 
@@ -122,6 +135,14 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
     if (!title.trim()) {
       setError(t("errAddTitle"));
       return;
+    }
+    // Require a complete identity choice before uploading (flag-gated).
+    if (ATHLETE_ID_ENABLED) {
+      const idErr = identityError(identity);
+      if (idErr) {
+        setError(tId(idErr));
+        return;
+      }
     }
     setError(null);
 
@@ -246,6 +267,40 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       return;
     }
 
+    // Persist the athlete-identity selection (flag-gated). Upload the ring-marked
+    // still first (best-effort), then record the selection; the analyze job
+    // snapshots it so coaching is attributed to the chosen grappler.
+    if (ATHLETE_ID_ENABLED && result.videoId) {
+      let hasReferenceFrame = false;
+      if (identity.mode === "frame_anchor" && identity.frameBlob) {
+        const { error: frameErr } = await supabase.storage
+          .from("rolls")
+          .upload(`${user.id}/${videoId}.anchor.webp`, identity.frameBlob, {
+            contentType: identity.frameBlob.type || "image/webp",
+            upsert: true,
+          });
+        hasReferenceFrame = !frameErr;
+      }
+      const idRes = await saveAthleteIdentity({
+        videoId: result.videoId,
+        mode: identity.mode,
+        anchorSeconds: identity.anchor?.seconds ?? null,
+        anchorXNorm: identity.anchor?.xNorm ?? null,
+        anchorYNorm: identity.anchor?.yNorm ?? null,
+        description: identity.description.trim() || null,
+        hasReferenceFrame,
+      });
+      if (idRes.error) {
+        setPhase("error");
+        setError(
+          idRes.error === "session"
+            ? t("errSessionExpired")
+            : t("errSaveFailed"),
+        );
+        return;
+      }
+    }
+
     // Auto-start analysis (core flow: upload → create job → analyze). If this
     // fails, the video still lands on the dashboard with an Analyze button.
     if (result.videoId) {
@@ -319,6 +374,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             disabled={busy}
             onClick={() => {
               setFile(null);
+              setIdentity(EMPTY_IDENTITY);
               setProgress(0);
               if (inputRef.current) inputRef.current.value = "";
             }}
@@ -425,6 +481,15 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
           </label>
         </div>
       </div>
+
+      {ATHLETE_ID_ENABLED && file && (
+        <AthleteIdentitySection
+          file={file}
+          value={identity}
+          onChange={setIdentity}
+          disabled={busy}
+        />
+      )}
 
       {(phase === "compressing" || phase === "uploading") && (
         <div className="flex flex-col gap-1.5">

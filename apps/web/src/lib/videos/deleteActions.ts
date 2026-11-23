@@ -9,7 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 // explicit user_id checks here (defense in depth). Storage objects are removed
 // FIRST, then the videos row — whose FK ON DELETE CASCADE clears every dependent
 // record (analysis_jobs, analysis_reports, report_insights, insight_feedback,
-// roll_tags, user_tag_overrides; title metadata lives on the row itself).
+// roll_tags, user_tag_overrides, roll_athlete_identity; title metadata lives on
+// the row itself). The private athlete-ID reference still is removed explicitly
+// below (storage objects don't cascade).
 //
 // Order matters because Postgres and Storage are not one transaction: deleting
 // storage first means a storage failure leaves the roll fully intact and
@@ -51,9 +53,13 @@ export async function deleteVideo(input: {
   //    error — so a retry after a partial delete is safe. If it genuinely fails,
   //    stop here: the DB row is untouched, so the roll stays listed and the user
   //    can retry rather than ending up with an orphaned file.
-  const paths = [video.storage_path, video.thumbnail_path].filter(
-    (p): p is string => Boolean(p),
-  );
+  const paths = [
+    video.storage_path,
+    video.thumbnail_path,
+    // Athlete-ID reference still (fixed per-user path; absent for most rolls —
+    // remove() ignores a missing object, so including it unconditionally is safe).
+    `${user.id}/${videoId}.anchor.webp`,
+  ].filter((p): p is string => Boolean(p));
   if (paths.length > 0) {
     const { error: storageErr } = await supabase.storage
       .from("rolls")

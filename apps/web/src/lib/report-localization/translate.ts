@@ -12,7 +12,7 @@ import {
   type ReportSourceInsight,
 } from "@/lib/report-localization/hash";
 
-export const TRANSLATION_PROMPT_VERSION = "fr-translate-v1";
+export const TRANSLATION_PROMPT_VERSION = "fr-translate-v2";
 const TRANSLATION_MODEL = "gemini-flash-latest";
 const TRANSLATION_TIMEOUT_MS = 20_000;
 
@@ -75,6 +75,7 @@ Rules:
 - Return ONLY a JSON object with the SAME keys and structure as the input. No markdown, no commentary.
 - Translate the prose of every string field. Keep the "insights" array the same length and order.
 - Preserve the meaning exactly: athlete roles (top/bottom), chronology, event outcomes, and uncertainty qualifiers (likely → probablement, appears/seems → semble). Do not turn a failed action into a successful one.
+- Preserve EXACTLY which grappler each statement is about: if the English addresses the uploader (second person), keep it addressed to the uploader (vouvoiement); if it is a neutral observation of the action, keep it neutral. Never introduce personal attribution that is not in the source.
 - Do not invent techniques, grips, positions or outcomes that are not in the source.
 - Use the BJJ terminology below; keep recognised loanwords as-is.
 

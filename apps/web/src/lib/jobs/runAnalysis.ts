@@ -3,9 +3,11 @@ import { analyzeVideo, describeError, withRetry } from "@/lib/gemini/analyze";
 import { validateReport } from "@/lib/gemini/report";
 import { extractTags } from "@/lib/gemini/tags";
 import { extractTitle } from "@/lib/gemini/titles";
-import { PROMPT_VERSION } from "@/lib/gemini/prompt";
+import { PROMPT_VERSION, type IdentityPromptInput } from "@/lib/gemini/prompt";
 import { TAG_TAXONOMY_VERSION } from "@frame/core/taxonomy/tags";
-import { TAGS_ENABLED, LIBRARY_EDITING } from "@/lib/flags";
+import { enforceAttribution } from "@frame/core/athlete/attribution";
+import type { AthleteIdentityMode } from "@frame/core/schema/athleteIdentity";
+import { TAGS_ENABLED, LIBRARY_EDITING, ATHLETE_ID_ENABLED } from "@/lib/flags";
 
 // Orchestrates one analysis run in the background (not awaited by the route):
 // download the video → Gemini pipeline → validate (with one repair pass) →
@@ -37,6 +39,51 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
       throw new Error(downloadErr?.message ?? "Could not download the video.");
     }
 
+    // Athlete-identity snapshot frozen on THIS job (flag-gated). Drives subject
+    // attribution in the prompt and attaches the ring-marked reference still.
+    type IdentitySnapshot = {
+      mode?: AthleteIdentityMode;
+      anchor_seconds?: number | null;
+      anchor_x_norm?: number | null;
+      anchor_y_norm?: number | null;
+      description?: string | null;
+      reference_frame_path?: string | null;
+    };
+    let identityVersion: number | null = null;
+    let identityMode: AthleteIdentityMode | undefined;
+    let identity: IdentityPromptInput | undefined;
+    let referenceFrame: { bytes: Blob; mimeType: string } | undefined;
+    if (ATHLETE_ID_ENABLED) {
+      const { data: job } = await admin
+        .from("analysis_jobs")
+        .select("identity_version, identity_snapshot")
+        .eq("id", jobId)
+        .maybeSingle();
+      identityVersion = job?.identity_version ?? null;
+      const snap = (job?.identity_snapshot as IdentitySnapshot | null) ?? null;
+      if (snap?.mode) {
+        identityMode = snap.mode;
+        identity = {
+          mode: snap.mode,
+          description: snap.description ?? null,
+          anchorSeconds: snap.anchor_seconds ?? null,
+          anchorXNorm: snap.anchor_x_norm ?? null,
+          anchorYNorm: snap.anchor_y_norm ?? null,
+        };
+        if (snap.mode === "frame_anchor" && snap.reference_frame_path) {
+          const { data: frameBlob } = await admin.storage
+            .from("rolls")
+            .download(snap.reference_frame_path);
+          if (frameBlob) {
+            referenceFrame = {
+              bytes: frameBlob,
+              mimeType: frameBlob.type || "image/webp",
+            };
+          }
+        }
+      }
+    }
+
     const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
     const { rawText: rawResponse, usedModel } = await analyzeVideo({
       bytes: blob,
@@ -46,6 +93,8 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
       beltLevel: video.belt_level,
       giType: video.gi_type,
       startingPosition: video.starting_position,
+      identity,
+      referenceFrame,
     });
 
     // Persist the raw output and the model that actually produced it (it can
@@ -71,7 +120,11 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
       return;
     }
 
-    const report = validation.report;
+    // Deterministic guardrail (persisted): never present personal coaching the
+    // identity hint doesn't support. A no-op when there is no identity snapshot.
+    const report = identityMode
+      ? enforceAttribution(validation.report, identityMode)
+      : validation.report;
 
     const { data: reportRow, error: reportErr } = await admin
       .from("analysis_reports")
@@ -85,6 +138,8 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         priority_focus: report.priority_focus,
         next_training_focus: report.next_training_focus,
         caveats: report.caveats ?? [],
+        identity_version: identityVersion,
+        subject_attribution: report.subject_attribution ?? null,
       })
       .select("id")
       .single();
@@ -106,6 +161,8 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         drill: insight.drill,
         confidence: insight.confidence,
         visibility_notes: insight.visibility_notes ?? null,
+        perspective: insight.perspective ?? null,
+        attribution_status: insight.attribution_status ?? null,
       }));
       const { error: insightErr } = await admin
         .from("report_insights")
@@ -115,6 +172,8 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
       }
     }
 
+    // Guard on status so a job already failed by the stale-job sweep can't be
+    // resurrected to "completed" by a late finish (mirrors the title guard below).
     await admin
       .from("analysis_jobs")
       .update({
@@ -122,7 +181,8 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         completed_at: new Date().toISOString(),
         processing_ms: Date.now() - startedAt,
       })
-      .eq("id", jobId);
+      .eq("id", jobId)
+      .eq("status", "processing");
 
     // Full-roll library tags — additive and best-effort. Parsed from the SAME
     // response (no extra Gemini call) and written AFTER the job is completed, in
