@@ -116,12 +116,14 @@ export default async function VideoReportPage({
     notFound();
   }
 
-  const reportColumns: string = ATHLETE_ID_ENABLED
-    ? "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at, identity_version, subject_attribution"
-    : "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at";
+  // Core report uses the base columns only (always present). Attribution columns
+  // from migration 0006 are fetched separately + best-effort below, so a missing
+  // column or a stale PostgREST schema cache can never blank out the report view.
   const { data: reportData } = await supabase
     .from("analysis_reports")
-    .select(reportColumns)
+    .select(
+      "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
+    )
     .eq("video_id", id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -131,17 +133,14 @@ export default async function VideoReportPage({
   let insights: ReportInsightView[] = [];
   const feedbackByInsight: Record<string, InsightFeedbackView> = {};
   if (report) {
-    // Typed as `string` (not a string literal) so Supabase's type-level column
-    // parser doesn't choke on the long list; the row shape is cast below.
-    const insightColumns: string = ATHLETE_ID_ENABLED
-      ? "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes, perspective, attribution_status"
-      : "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes";
     const { data: insightData } = await supabase
       .from("report_insights")
-      .select(insightColumns)
+      .select(
+        "id, ordinal, timestamp, position, event, what_happened, likely_cause, correction, drill, confidence, visibility_notes",
+      )
       .eq("report_id", report.id)
       .order("ordinal", { ascending: true });
-    insights = (insightData ?? []) as unknown as ReportInsightView[];
+    insights = (insightData ?? []) as ReportInsightView[];
 
     if (insights.length > 0) {
       const { data: feedbackData } = await supabase
@@ -161,6 +160,53 @@ export default async function VideoReportPage({
           rating: row.rating,
           comment: row.comment,
         };
+      }
+    }
+
+    // Athlete-ID attribution — fetched separately + best-effort. If these 0006
+    // columns aren't visible yet (stale schema cache / partial migration), the
+    // query errors are swallowed and the core report/insights still render.
+    if (ATHLETE_ID_ENABLED) {
+      const { data: reportAttr } = await supabase
+        .from("analysis_reports")
+        .select("identity_version, subject_attribution")
+        .eq("id", report.id)
+        .maybeSingle();
+      if (reportAttr) {
+        report.identity_version =
+          (reportAttr.identity_version as number | null) ?? null;
+        report.subject_attribution =
+          (reportAttr.subject_attribution as { status?: string } | null) ?? null;
+      }
+      if (insights.length > 0) {
+        const { data: attrRows } = await supabase
+          .from("report_insights")
+          .select("id, perspective, attribution_status")
+          .in(
+            "id",
+            insights.map((i) => i.id),
+          );
+        if (attrRows) {
+          const byId = new Map(
+            (
+              attrRows as Array<{
+                id: string;
+                perspective: ReportInsightView["perspective"];
+                attribution_status: ReportInsightView["attribution_status"];
+              }>
+            ).map((r) => [r.id, r]),
+          );
+          insights = insights.map((i) => {
+            const a = byId.get(i.id);
+            return a
+              ? {
+                  ...i,
+                  perspective: a.perspective,
+                  attribution_status: a.attribution_status,
+                }
+              : i;
+          });
+        }
       }
     }
   }
