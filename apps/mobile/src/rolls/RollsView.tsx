@@ -20,8 +20,10 @@ export type RollsViewProps = {
   error: string | null;
   refreshing: boolean;
   onRefresh: () => void;
-  // Optional top-right affordance (e.g. sign out). The dev preview passes none.
+  // Optional top-right affordance (e.g. upload + sign out). The dev preview passes none.
   headerAction?: ReactNode;
+  // Optional CTA rendered inside the empty state (e.g. an upload button).
+  emptyAction?: ReactNode;
 };
 
 function Header({ action }: { action?: ReactNode }) {
@@ -93,7 +95,7 @@ function ErrorBanner({ message }: { message: string }) {
   );
 }
 
-function EmptyState() {
+function EmptyState({ action }: { action?: ReactNode }) {
   const theme = useTheme();
   const c = theme.colors;
   return (
@@ -104,17 +106,17 @@ function EmptyState() {
         backgroundColor: c.surface,
         borderRadius: theme.radii.large,
         padding: theme.space[5],
-        gap: theme.space[2],
+        gap: theme.space[3],
       }}
     >
       <Text style={[textStyle("h3", "bold"), { color: c.text }]}>
         Your first roll starts here
       </Text>
       <Text style={[textStyle("compact"), { color: c.textSecondary }]}>
-        Upload a sparring clip to get a roll review — the key moments, the likely
-        cause, and one clear training focus for next class. Uploading straight from
-        your phone arrives next.
+        Upload a sparring clip from your phone to get a roll review — the key
+        moments, the likely cause, and one clear training focus for next class.
       </Text>
+      {action}
     </View>
   );
 }
@@ -135,6 +137,7 @@ export function RollsView({
   refreshing,
   onRefresh,
   headerAction,
+  emptyAction,
 }: RollsViewProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -163,7 +166,7 @@ export function RollsView({
         phase === "loading" ? (
           <LoadingState />
         ) : phase === "ready" ? (
-          <EmptyState />
+          <EmptyState action={emptyAction} />
         ) : undefined
       }
       refreshControl={

@@ -22,6 +22,7 @@ export default function AppLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="upload" options={{ title: "Upload a roll" }} />
         <Stack.Screen name="videos/[id]" options={{ title: "Roll review" }} />
         <Stack.Screen name="theme" options={{ title: "Theme tokens" }} />
       </Stack>
