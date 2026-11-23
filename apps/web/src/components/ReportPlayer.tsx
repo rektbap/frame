@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { secondsToTimecode } from "@frame/core/format";
 
 type Moment = { ordinal: number; timestamp: string; seconds: number };
@@ -15,6 +16,7 @@ export function ReportPlayer({
   videoUrl: string;
   moments: Moment[];
 }) {
+  const t = useTranslations("report");
   const videoRef = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -131,7 +133,7 @@ export function ReportPlayer({
           <div className="relative h-6">
             <button
               type="button"
-              aria-label="Seek video"
+              aria-label={t("seekVideo")}
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 seek(((e.clientX - r.left) / r.width) * scale);
@@ -148,8 +150,11 @@ export function ReportPlayer({
                 <button
                   key={m.ordinal}
                   type="button"
-                  aria-label={`Seek to moment ${m.ordinal} at ${m.timestamp}`}
-                  title={`${m.timestamp} · moment ${m.ordinal}`}
+                  aria-label={t("seekToMoment", {
+                    n: m.ordinal,
+                    time: m.timestamp,
+                  })}
+                  title={t("momentTitle", { time: m.timestamp, n: m.ordinal })}
                   onClick={() => seek(m.seconds)}
                   className={`frame-focus-ring absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface transition-all hover:scale-125 ${
                     isActive ? "h-4 w-4" : "h-3.5 w-3.5"
@@ -184,7 +189,10 @@ export function ReportPlayer({
                 <button
                   key={m.ordinal}
                   type="button"
-                  aria-label={`Jump to moment ${m.ordinal} at ${m.timestamp}`}
+                  aria-label={t("jumpToMoment", {
+                    n: m.ordinal,
+                    time: m.timestamp,
+                  })}
                   onClick={() => seek(m.seconds)}
                   className="frame-focus-ring relative aspect-video overflow-hidden rounded-[var(--round-control)] border bg-black text-left transition-transform hover:-translate-y-0.5"
                   style={{

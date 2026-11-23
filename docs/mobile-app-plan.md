@@ -1,6 +1,6 @@
-# Frame — native app plan
+# MatReplay — native app plan
 
-Turning Frame into a native iOS (and Android) app whose core use is uploading a
+Turning MatReplay into a native iOS (and Android) app whose core use is uploading a
 roll straight from Photos or Files and browsing reviews from the phone.
 
 ## Status & updates

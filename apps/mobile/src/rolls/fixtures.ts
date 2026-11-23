@@ -13,6 +13,7 @@ const sampleVideos: VideoRow[] = [
     analysis_goal: "why_passed",
     belt_level: "blue",
     gi_type: "gi",
+    thumbnail_path: null,
     created_at: "2026-11-18T19:30:00.000Z",
     analysis_jobs: [
       {
@@ -29,6 +30,7 @@ const sampleVideos: VideoRow[] = [
     analysis_goal: "what_to_focus",
     belt_level: "purple",
     gi_type: "no_gi",
+    thumbnail_path: null,
     created_at: "2026-11-18T18:05:00.000Z",
     analysis_jobs: [
       {
@@ -45,6 +47,7 @@ const sampleVideos: VideoRow[] = [
     analysis_goal: "why_lost_top",
     belt_level: "brown",
     gi_type: "gi",
+    thumbnail_path: null,
     created_at: "2026-11-18T12:00:00.000Z",
     analysis_jobs: [],
   },
@@ -54,6 +57,7 @@ const sampleVideos: VideoRow[] = [
     analysis_goal: "general_review",
     belt_level: null,
     gi_type: "no_gi",
+    thumbnail_path: null,
     created_at: "2026-11-17T21:45:00.000Z",
     analysis_jobs: [
       {

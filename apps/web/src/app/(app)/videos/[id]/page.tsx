@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations, getFormatter, getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { ANALYSIS_GOAL_LABELS, type InsightRating } from "@frame/core/constants";
+import { type InsightRating } from "@frame/core/constants";
 import { timecodeToSeconds } from "@frame/core/format";
 import { BeltChip } from "@/components/BeltChip";
 import { ReportPlayer } from "@/components/ReportPlayer";
@@ -10,6 +11,24 @@ import {
   type InsightFeedbackView,
   type ReportInsightView,
 } from "@/components/InsightCard";
+import { DetectedTags } from "@/components/tags/DetectedTags";
+import type {
+  EditorAiTag,
+  EditorOverride,
+} from "@/components/tags/TagManagerDialog";
+import { EditableRollTitle } from "@/components/title/EditableRollTitle";
+import { DeleteRoll } from "@/components/DeleteRoll";
+import { AITitleSuggestion } from "@/components/title/AITitleSuggestion";
+import type { TitleSource } from "@/components/title/TitleProvenance";
+import { TAGS_ENABLED, LIBRARY_EDITING, LOCALES_ENABLED } from "@/lib/flags";
+import { getOrCreateReportTranslation } from "@/lib/report-localization/translate";
+import { ReportTranslationNotice } from "@/components/report/ReportTranslationNotice";
+import {
+  effectiveTagsFor,
+  type RawOverride,
+} from "@/lib/videos/effectiveTags";
+import { tagLabel } from "@frame/core/taxonomy/tags";
+import type { RollTagLite, EffectiveTagLite } from "@frame/core/types";
 
 type VideoView = {
   id: string;
@@ -20,10 +39,14 @@ type VideoView = {
   gi_type: string | null;
   starting_position: string | null;
   created_at: string;
+  // Present only when LIBRARY_EDITING (columns exist after migration 0004).
+  title_source?: TitleSource | null;
+  ai_title_suggestion?: string | null;
 };
 
 type ReportView = {
   id: string;
+  job_id: string;
   summary: string;
   athlete_profile_assumption: string | null;
   overall_pattern: string;
@@ -47,20 +70,18 @@ function Eyebrow({ children }: { children: string }) {
   );
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export default async function VideoReportPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const t = await getTranslations("report");
+  const tGoals = await getTranslations("goals");
+  const tGi = await getTranslations("gi");
+  const tI18n = await getTranslations("reportI18n");
+  const format = await getFormatter();
+  const locale = (await getLocale()) as "en" | "fr";
   const supabase = await createClient();
   const {
     data: { user },
@@ -69,11 +90,12 @@ export default async function VideoReportPage({
     redirect("/login");
   }
 
+  const videoColumns = LIBRARY_EDITING
+    ? "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at, title_source, ai_title_suggestion"
+    : "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at";
   const { data: videoData } = await supabase
     .from("videos")
-    .select(
-      "id, title, storage_path, analysis_goal, belt_level, gi_type, starting_position, created_at",
-    )
+    .select(videoColumns)
     .eq("id", id)
     .maybeSingle();
   const video = videoData as VideoView | null;
@@ -84,7 +106,7 @@ export default async function VideoReportPage({
   const { data: reportData } = await supabase
     .from("analysis_reports")
     .select(
-      "id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
+      "id, job_id, summary, athlete_profile_assumption, overall_pattern, priority_focus, next_training_focus, caveats, created_at",
     )
     .eq("video_id", id)
     .order("created_at", { ascending: false })
@@ -126,6 +148,45 @@ export default async function VideoReportPage({
     }
   }
 
+  // Library tags for this roll (only the reliable ones). RLS already limits to
+  // the owner; one scoped query, no full-report fetch.
+  let detailTags: EffectiveTagLite[] = [];
+  let tagsAttempted = false;
+  let editorAiTags: EditorAiTag[] = [];
+  let editorOverrides: EditorOverride[] = [];
+  if (TAGS_ENABLED && report) {
+    const { data: tagData } = await supabase
+      .from("roll_tags")
+      .select("video_id, category, slug, confidence, evidence_seconds")
+      .eq("video_id", id)
+      .in("confidence", ["high", "medium"]);
+    const aiRows = (tagData ?? []) as RollTagLite[];
+    let overrideRows: RawOverride[] = [];
+    if (LIBRARY_EDITING) {
+      const { data: ovData } = await supabase
+        .from("user_tag_overrides")
+        .select("category, action, normalized_key, slug, label, is_custom")
+        .eq("video_id", id);
+      overrideRows = (ovData ?? []) as RawOverride[];
+    }
+    detailTags = effectiveTagsFor(aiRows, overrideRows, locale);
+    editorAiTags = aiRows.map((r) => ({
+      category: r.category,
+      slug: r.slug,
+      label: tagLabel(r.slug, locale),
+      evidence_seconds: r.evidence_seconds,
+    }));
+    editorOverrides = overrideRows;
+    // Was a tag-capable analysis ever run for this roll? (v1 predates tagging,
+    // so a v1 roll with no tags should offer backfill, not claim "none found".)
+    const { data: jobRow } = await supabase
+      .from("analysis_jobs")
+      .select("prompt_version")
+      .eq("id", report.job_id)
+      .maybeSingle();
+    tagsAttempted = !!jobRow && jobRow.prompt_version !== "v1";
+  }
+
   const { data: signed } = await supabase.storage
     .from("rolls")
     .createSignedUrl(video.storage_path, SIGNED_URL_TTL);
@@ -133,11 +194,51 @@ export default async function VideoReportPage({
 
   const giLabel = video.gi_type
     ? video.gi_type === "no_gi"
-      ? "No-gi"
-      : "Gi"
+      ? tGi("no_gi")
+      : tGi("gi")
     : null;
-  const goalLabel =
-    ANALYSIS_GOAL_LABELS[video.analysis_goal] ?? video.analysis_goal;
+  const goalLabel = tGoals(video.analysis_goal);
+
+  // French localization of an existing report: text-only, cached, never a
+  // re-analysis. Canonical IDs (ordinal/timestamp/confidence) always come from
+  // the source rows; only the prose is swapped. On failure we keep the English
+  // report visible and surface a localized retry (translationFailed).
+  let displayReport = report;
+  let displayInsights = insights;
+  let translationFailed = false;
+  let translated = false;
+  if (LOCALES_ENABLED && locale === "fr" && report) {
+    const tr = await getOrCreateReportTranslation(report.id);
+    if (tr.status === "ready") {
+      translated = true;
+      displayReport = {
+        ...report,
+        summary: tr.report.summary,
+        athlete_profile_assumption: tr.report.athlete_profile_assumption,
+        overall_pattern: tr.report.overall_pattern,
+        priority_focus: tr.report.priority_focus,
+        next_training_focus: tr.report.next_training_focus,
+        caveats: tr.report.caveats,
+      };
+      displayInsights = insights.map((ins, i) => {
+        const ti = tr.report.insights[i];
+        return ti
+          ? {
+              ...ins,
+              position: ti.position,
+              event: ti.event,
+              what_happened: ti.what_happened,
+              likely_cause: ti.likely_cause,
+              correction: ti.correction,
+              drill: ti.drill,
+              visibility_notes: ti.visibility_notes,
+            }
+          : ins;
+      });
+    } else {
+      translationFailed = true;
+    }
+  }
 
   const moments = insights.map((insight) => ({
     ordinal: insight.ordinal,
@@ -152,56 +253,88 @@ export default async function VideoReportPage({
         className="frame-focus-ring rounded-[var(--round-control)] text-sm font-medium underline-offset-4 hover:underline"
         style={{ color: "var(--frame-link)" }}
       >
-        ← Back to rolls
+        ← {t("back")}
       </Link>
 
-      <header className="mt-4">
-        <h1 className="text-[32px] font-bold leading-tight tracking-tight text-ink">
-          {video.title}
-        </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
-          {video.belt_level && <BeltChip belt={video.belt_level} />}
-          {giLabel && (
-            <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-secondary">
-              {giLabel}
-            </span>
+      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          {LIBRARY_EDITING ? (
+            <EditableRollTitle
+              videoId={video.id}
+              title={video.title}
+              source={video.title_source ?? "legacy"}
+            />
+          ) : (
+            <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">
+              {video.title}
+            </h1>
           )}
-          <span>{goalLabel}</span>
-          <span className="text-muted">·</span>
-          <span className="text-muted">{formatDate(video.created_at)}</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
+            {video.belt_level && <BeltChip belt={video.belt_level} />}
+            {giLabel && (
+              <span className="rounded-[var(--round-chip)] border border-line px-2.5 py-1 text-secondary">
+                {giLabel}
+              </span>
+            )}
+            <span>{goalLabel}</span>
+            <span className="text-muted">·</span>
+            <span className="text-muted">
+              {format.dateTime(new Date(video.created_at), {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          </div>
         </div>
+        <DeleteRoll videoId={video.id} title={video.title} />
       </header>
+
+      {LIBRARY_EDITING &&
+        video.ai_title_suggestion &&
+        video.ai_title_suggestion !== video.title && (
+          <AITitleSuggestion
+            videoId={video.id}
+            suggestion={video.ai_title_suggestion}
+          />
+        )}
 
       {report ? (
         <>
+          {translationFailed && (
+            <ReportTranslationNotice reportId={report.id} />
+          )}
+          {translated && (
+            <p className="mt-5 text-xs text-muted">{tI18n("translatedNote")}</p>
+          )}
           <div className="mt-6 grid gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               {videoUrl ? (
                 <ReportPlayer videoUrl={videoUrl} moments={moments} />
               ) : (
                 <div className="flex aspect-video items-center justify-center rounded-[var(--round-surface)] border border-line bg-black text-sm text-muted">
-                  Video unavailable.
+                  {t("videoUnavailable")}
                 </div>
               )}
             </div>
 
             <div className="flex flex-col gap-6 lg:col-span-5">
               <section>
-                <SectionLabel>Summary</SectionLabel>
+                <SectionLabel>{t("summary")}</SectionLabel>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink">
-                  {report.summary}
+                  {displayReport!.summary}
                 </p>
-                {report.athlete_profile_assumption && (
+                {displayReport!.athlete_profile_assumption && (
                   <p className="mt-2 text-sm italic leading-relaxed text-muted">
-                    {report.athlete_profile_assumption}
+                    {displayReport!.athlete_profile_assumption}
                   </p>
                 )}
               </section>
 
               <section>
-                <SectionLabel>Overall pattern</SectionLabel>
+                <SectionLabel>{t("overallPattern")}</SectionLabel>
                 <p className="mt-2 text-[15px] leading-relaxed text-ink">
-                  {report.overall_pattern}
+                  {displayReport!.overall_pattern}
                 </p>
               </section>
 
@@ -209,20 +342,31 @@ export default async function VideoReportPage({
                 className="rounded-[var(--round-large)] bg-surface-raised p-5"
                 style={{ border: "1px solid var(--frame-accent)" }}
               >
-                <Eyebrow>Priority focus</Eyebrow>
+                <Eyebrow>{t("priorityFocus")}</Eyebrow>
                 <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">
-                  {report.priority_focus}
+                  {displayReport!.priority_focus}
                 </p>
               </section>
             </div>
           </div>
 
+          {TAGS_ENABLED &&
+            (detailTags.length > 0 || tagsAttempted || LIBRARY_EDITING) && (
+              <DetectedTags
+                tags={detailTags}
+                editable={LIBRARY_EDITING}
+                videoId={video.id}
+                aiTags={editorAiTags}
+                overrides={editorOverrides}
+              />
+            )}
+
           <section className="mt-10">
             <h2 className="text-lg font-semibold tracking-tight text-ink">
-              Key moments
+              {t("keyMoments")}
             </h2>
             <div className="mt-4 flex flex-col gap-4">
-              {insights.map((insight) => (
+              {displayInsights.map((insight) => (
                 <InsightCard
                   key={insight.ordinal}
                   insight={insight}
@@ -243,18 +387,18 @@ export default async function VideoReportPage({
               className="text-[11px] font-semibold uppercase tracking-wider"
               style={{ color: "var(--frame-accent)" }}
             >
-              Next session · training focus
+              {t("nextFocus")}
             </p>
             <p className="mt-2 text-base font-medium leading-relaxed text-ink">
-              {report.next_training_focus}
+              {displayReport!.next_training_focus}
             </p>
           </section>
 
-          {report.caveats && report.caveats.length > 0 && (
+          {displayReport!.caveats && displayReport!.caveats.length > 0 && (
             <section className="mt-8">
-              <SectionLabel>Caveats</SectionLabel>
+              <SectionLabel>{t("caveats")}</SectionLabel>
               <ul className="mt-2 flex flex-col gap-1.5">
-                {report.caveats.map((caveat, i) => (
+                {displayReport!.caveats.map((caveat, i) => (
                   <li
                     key={i}
                     className="flex gap-2 text-sm leading-relaxed text-secondary"
@@ -283,16 +427,14 @@ export default async function VideoReportPage({
           </div>
           <div className="lg:col-span-5">
             <div className="rounded-[var(--round-surface)] border border-dashed border-line p-8 text-center text-sm text-secondary">
-              This roll doesn&apos;t have a completed analysis yet.
+              {t("noAnalysis")}
             </div>
           </div>
         </div>
       )}
 
       <p className="mt-10 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-        Timestamps are approximate and the review depends on camera angle and
-        visibility. This is an automated roll review and may be wrong — a
-        training aid, not a replacement for your coach.
+        {t("disclaimer")}
       </p>
     </div>
   );

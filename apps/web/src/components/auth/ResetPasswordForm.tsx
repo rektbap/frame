@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useTranslations } from "next-intl";
 import { FrameMark } from "@/components/brand/FrameMark";
 import { updatePassword, type AuthState } from "@/lib/auth/actions";
 
@@ -9,6 +10,9 @@ const inputClass =
   "frame-focus-ring rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
 
 export function ResetPasswordForm() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
+  const tErr = useTranslations("authError");
   const [state, formAction, pending] = useActionState<AuthState, FormData>(
     updatePassword,
     { error: null },
@@ -21,18 +25,18 @@ export function ResetPasswordForm() {
     >
       <Link
         href="/"
-        aria-label="Frame home"
+        aria-label={t("homeAria")}
         className="frame-focus-ring mb-8 w-fit rounded-[var(--round-control)]"
       >
         <FrameMark className="h-9 w-auto" />
       </Link>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight text-ink">
-        Set a new password
+        {t("resetTitle")}
       </h1>
 
       <form action={formAction} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-secondary">New password</span>
+          <span className="font-medium text-secondary">{t("newPassword")}</span>
           <input
             name="password"
             type="password"
@@ -45,7 +49,7 @@ export function ResetPasswordForm() {
 
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-secondary">
-            Confirm new password
+            {t("confirmNewPassword")}
           </span>
           <input
             name="confirmPassword"
@@ -59,7 +63,7 @@ export function ResetPasswordForm() {
 
         {state.error && (
           <p className="text-sm" style={{ color: "var(--danger)" }} role="alert">
-            {state.error}
+            {tErr(state.error)}
           </p>
         )}
 
@@ -72,7 +76,7 @@ export function ResetPasswordForm() {
             color: "var(--frame-on-accent)",
           }}
         >
-          {pending ? "Saving…" : "Update password"}
+          {pending ? tc("saving") : t("resetSubmit")}
         </button>
       </form>
     </div>

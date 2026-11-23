@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { createVideo } from "@/lib/videos/actions";
 import { startAnalysis } from "@/lib/jobs/client";
 import { uploadToStorage } from "@/lib/storage/upload";
-import { cap } from "@frame/core/format";
+import { capturePoster } from "@/lib/video/thumbnail";
+import { compressVideo } from "@/lib/video/compress";
 import {
   ANALYSIS_GOALS,
   BELT_LEVELS,
@@ -18,15 +20,20 @@ import {
   type GiType,
 } from "@frame/core/constants";
 
-const MAX_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50");
-const MAX_BYTES = MAX_MB * 1024 * 1024;
+// The final uploaded blob must fit the Storage bucket (50 MB). Larger originals
+// are downscaled in the browser first (see lib/video/compress), so the picker
+// accepts big phone videos and only the compressed result faces this ceiling.
+const MAX_UPLOAD_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "50");
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+// Guard against absurd inputs; anything under this is compressed when needed.
+const MAX_INPUT_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 
 // "scramble" and "reset / unclear" aren't meaningful starting positions.
 const STARTING_POSITIONS = BJJ_POSITIONS.filter(
   (p) => p !== "scramble" && p !== "reset / unclear",
 );
 
-type Phase = "idle" | "uploading" | "saving" | "error";
+type Phase = "idle" | "compressing" | "uploading" | "saving" | "error";
 
 const SELECT_CLASS =
   "frame-focus-ring min-h-[44px] rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
@@ -55,12 +62,26 @@ function titleFromName(name: string): string {
   return (dot > 0 ? name.slice(0, dot) : name).slice(0, 200);
 }
 
+// Position taxonomy values ("knee on belly") → catalog key ("knee_on_belly").
+function posKey(value: string): string {
+  return value.replace(/\s+/g, "_");
+}
+
 export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   const router = useRouter();
+  const t = useTranslations("upload");
+  const tc = useTranslations("common");
+  const tGoals = useTranslations("goals");
+  const tGi = useTranslations("gi");
+  const tBelts = useTranslations("belts");
+  const tPos = useTranslations("positions");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+  // Did the user author/edit the title, or is it still the filename prefill?
+  // Drives title_source so AI auto-naming only ever touches an untouched title.
+  const [titleTouched, setTitleTouched] = useState(false);
   const [goal, setGoal] = useState<AnalysisGoal>(ANALYSIS_GOALS[0].value);
   const [belt, setBelt] = useState<BeltLevel | "">(
     (initialBelt ?? "") as BeltLevel | "",
@@ -73,18 +94,21 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const busy = phase === "uploading" || phase === "saving";
+  const busy =
+    phase === "compressing" || phase === "uploading" || phase === "saving";
 
   function pickFile(f: File | undefined | null) {
     setError(null);
     if (!f) return;
     if (!isVideoFile(f)) {
-      setError("Please choose a video file (MP4, MOV, WebM, …).");
+      setError(t("errNotVideo"));
       return;
     }
-    if (f.size > MAX_BYTES) {
+    if (f.size > MAX_INPUT_BYTES) {
       setError(
-        `That clip is ${(f.size / 1024 / 1024).toFixed(0)} MB — over the ${MAX_MB} MB limit. Trim it in your Photos app, or upload a single shorter round.`,
+        t("errTooLargeInput", {
+          size: (f.size / 1024 / 1024 / 1024).toFixed(1),
+        }),
       );
       return;
     }
@@ -96,7 +120,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
     e.preventDefault();
     if (!file || busy) return;
     if (!title.trim()) {
-      setError("Add a title for this roll.");
+      setError(t("errAddTitle"));
       return;
     }
     setError(null);
@@ -109,28 +133,87 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
     const session = sessionData.session;
     const user = userData.user;
     if (!session || !user) {
-      setError("Your session expired. Sign in again.");
+      setError(t("errSessionExpired"));
       return;
     }
 
     const videoId = crypto.randomUUID();
-    const ext = extOf(file);
+    const thumbPath = `${user.id}/${videoId}.thumb.webp`;
+
+    // Downscale big originals in the browser before upload. BJJ analysis runs at
+    // low media resolution, so a ~480p, audio-free clip keeps everything the
+    // model uses while fitting the 50 MB bucket. Small clips upload untouched.
+    let uploadBlob: Blob = file;
+    let ext = extOf(file);
+    let mimeType: string | null = file.type || null;
+    let uploadSize = file.size;
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPhase("compressing");
+      setProgress(0);
+      const compressed = await compressVideo(file, {
+        onProgress: (percent) => setProgress(percent),
+      }).catch(() => null);
+      if (!compressed) {
+        setPhase("error");
+        setError(t("errCompressFailed"));
+        return;
+      }
+      if (compressed.blob.size > MAX_UPLOAD_BYTES) {
+        setPhase("error");
+        setError(
+          t("errStillTooLarge", {
+            size: (compressed.blob.size / 1024 / 1024).toFixed(0),
+            max: MAX_UPLOAD_MB,
+          }),
+        );
+        return;
+      }
+      uploadBlob = compressed.blob;
+      ext = compressed.ext;
+      mimeType = compressed.mimeType;
+      uploadSize = compressed.blob.size;
+    }
+
     const path = `${user.id}/${videoId}.${ext}`;
 
     setPhase("uploading");
     setProgress(0);
+    // Capture a poster frame from the original (sharper) while the clip uploads —
+    // network and canvas work overlap, so it's mostly free. Best-effort: never
+    // blocks the upload.
+    const posterPromise = capturePoster(file).catch(() => null);
     try {
       await uploadToStorage({
         bucket: "rolls",
         path,
-        file,
+        file: new File([uploadBlob], `${videoId}.${ext}`, {
+          type: mimeType ?? "application/octet-stream",
+        }),
         accessToken: session.access_token,
         onProgress: (p) => setProgress(p.percent),
       });
     } catch (err) {
       setPhase("error");
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(err instanceof Error ? err.message : t("errUploadFailed"));
       return;
+    }
+
+    // Upload the captured frame, if any. Cap the wait so an undecodable file
+    // can't stall the flow; on failure we just skip the thumbnail.
+    let hasThumbnail = false;
+    const poster = await Promise.race([
+      posterPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+    ]);
+    if (poster) {
+      const { error: thumbErr } = await supabase.storage
+        .from("rolls")
+        .upload(thumbPath, poster, {
+          contentType: poster.type || "image/webp",
+          upsert: true,
+        });
+      hasThumbnail = !thumbErr;
     }
 
     setPhase("saving");
@@ -138,19 +221,28 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
       videoId,
       title: title.trim(),
       ext,
-      fileSize: file.size,
-      mimeType: file.type || null,
+      fileSize: uploadSize,
+      mimeType,
       beltLevel: belt || null,
       giType: gi || null,
       startingPosition: position || null,
       analysisGoal: goal,
+      hasThumbnail,
+      originalFilename: file.name.slice(0, 255),
+      titleSource: titleTouched ? "user" : "filename",
     });
 
     if (result.error) {
-      // The file uploaded but the row failed — remove the orphaned object.
-      await supabase.storage.from("rolls").remove([path]);
+      // The file uploaded but the row failed — remove the orphaned objects.
+      await supabase.storage
+        .from("rolls")
+        .remove(hasThumbnail ? [path, thumbPath] : [path]);
       setPhase("error");
-      setError(result.error);
+      setError(
+        result.error === "session"
+          ? t("errSessionExpired")
+          : t("errSaveFailed"),
+      );
       return;
     }
 
@@ -210,13 +302,9 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
               />
             </svg>
           </span>
-          <span className="text-sm font-medium text-ink">Add a roll</span>
-          <span className="text-sm text-secondary">
-            Tap to choose a video, or drag one here
-          </span>
-          <span className="mt-1 text-xs text-muted">
-            MP4, MOV, WebM · up to {MAX_MB} MB
-          </span>
+          <span className="text-sm font-medium text-ink">{t("addRoll")}</span>
+          <span className="text-sm text-secondary">{t("pickHint")}</span>
+          <span className="mt-1 text-xs text-muted">{t("formats")}</span>
         </button>
       ) : (
         <div className="flex items-center justify-between gap-4 rounded-[var(--round-surface)] border border-line bg-surface p-4">
@@ -236,14 +324,14 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             }}
             className="shrink-0 text-sm font-medium text-secondary underline-offset-4 hover:underline disabled:opacity-50"
           >
-            Replace
+            {t("replace")}
           </button>
         </div>
       )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="title" className="text-sm font-medium text-ink">
-          Title
+          {t("labelTitle")}
         </label>
         <input
           id="title"
@@ -251,15 +339,18 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
           value={title}
           maxLength={200}
           disabled={busy}
-          placeholder="e.g. Tuesday rounds — vs. bigger guy"
-          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("titlePlaceholder")}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setTitleTouched(true);
+          }}
           className={SELECT_CLASS}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="goal" className="text-sm font-medium text-ink">
-          Analysis goal
+          {t("labelGoal")}
         </label>
         <select
           id="goal"
@@ -270,7 +361,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
         >
           {ANALYSIS_GOALS.map((g) => (
             <option key={g.value} value={g.value}>
-              {g.label}
+              {tGoals(g.value)}
             </option>
           ))}
         </select>
@@ -278,58 +369,56 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
 
       <div className="flex flex-col gap-3">
         <p className="text-sm font-medium text-ink">
-          Optional details{" "}
-          <span className="font-normal text-muted">
-            — they help focus the review
-          </span>
+          {t("optionalDetails")}{" "}
+          <span className="font-normal text-muted">{t("optionalHint")}</span>
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm text-secondary">
-            Belt level
+            {t("labelBelt")}
             <select
               value={belt}
               disabled={busy}
               onChange={(e) => setBelt(e.target.value as BeltLevel | "")}
               className={SELECT_CLASS}
             >
-              <option value="">Not specified</option>
+              <option value="">{tc("notSpecified")}</option>
               {BELT_LEVELS.map((b) => (
                 <option key={b} value={b}>
-                  {cap(b)}
+                  {tBelts(b)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm text-secondary">
-            Gi / No-gi
+            {t("labelGi")}
             <select
               value={gi}
               disabled={busy}
               onChange={(e) => setGi(e.target.value as GiType | "")}
               className={SELECT_CLASS}
             >
-              <option value="">Not specified</option>
+              <option value="">{tc("notSpecified")}</option>
               {GI_TYPES.map((g) => (
                 <option key={g.value} value={g.value}>
-                  {g.label}
+                  {tGi(g.value)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm text-secondary">
-            Starting position
+            {t("labelPosition")}
             <select
               value={position}
               disabled={busy}
               onChange={(e) => setPosition(e.target.value)}
               className={SELECT_CLASS}
             >
-              <option value="">Not specified</option>
+              <option value="">{tc("notSpecified")}</option>
               {STARTING_POSITIONS.map((p) => (
                 <option key={p} value={p}>
-                  {cap(p)}
+                  {tPos(posKey(p))}
                 </option>
               ))}
             </select>
@@ -337,7 +426,7 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
         </div>
       </div>
 
-      {phase === "uploading" && (
+      {(phase === "compressing" || phase === "uploading") && (
         <div className="flex flex-col gap-1.5">
           <div className="h-2 w-full overflow-hidden rounded-[var(--round-chip)] bg-surface-sunken">
             <div
@@ -348,7 +437,14 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
               }}
             />
           </div>
-          <p className="text-xs text-muted">Uploading… {progress}%</p>
+          <p className="text-xs text-muted">
+            {phase === "compressing"
+              ? t("progressCompressing", { percent: progress })
+              : t("progressUploading", { percent: progress })}
+          </p>
+          {phase === "compressing" && (
+            <p className="text-xs text-muted">{t("compressHint")}</p>
+          )}
         </div>
       )}
 
@@ -375,17 +471,19 @@ export function UploadForm({ initialBelt }: { initialBelt?: string | null }) {
             color: "var(--frame-on-accent)",
           }}
         >
-          {phase === "uploading"
-            ? "Uploading…"
-            : phase === "saving"
-              ? "Saving…"
-              : "Upload roll"}
+          {phase === "compressing"
+            ? t("btnCompressing")
+            : phase === "uploading"
+              ? t("btnUploading")
+              : phase === "saving"
+                ? t("btnSaving")
+                : t("btnUpload")}
         </button>
         <Link
           href="/dashboard"
           className="text-sm text-secondary underline-offset-4 hover:underline"
         >
-          Cancel
+          {t("cancel")}
         </Link>
       </div>
     </form>

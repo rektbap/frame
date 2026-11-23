@@ -2,7 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createVideoSchema, type CreateVideoInput } from "@frame/core/schema/forms";
+import { LIBRARY_EDITING } from "@/lib/flags";
 
+// `error` is a stable code ("session" | "saveFailed") the client translates,
+// never a user-facing string.
 export type CreateVideoResult = { error: string | null; videoId?: string };
 
 // Called from the client after the file has been uploaded to Storage. The
@@ -13,9 +16,7 @@ export async function createVideo(
 ): Promise<CreateVideoResult> {
   const parsed = createVideoSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? "Invalid upload details.",
-    };
+    return { error: "saveFailed" };
   }
 
   const supabase = await createClient();
@@ -23,11 +24,16 @@ export async function createVideo(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return { error: "Your session expired. Sign in again." };
+    return { error: "session" };
   }
 
   const v = parsed.data;
   const storagePath = `${user.id}/${v.videoId}.${v.ext}`;
+  // Derived server-side (never trust a client path). Matches the fixed path the
+  // browser uploads the captured frame to, under the user's own folder.
+  const thumbnailPath = v.hasThumbnail
+    ? `${user.id}/${v.videoId}.thumb.webp`
+    : null;
 
   const { error } = await supabase.from("videos").insert({
     id: v.videoId,
@@ -40,10 +46,22 @@ export async function createVideo(
     gi_type: v.giType ?? null,
     starting_position: v.startingPosition ?? null,
     analysis_goal: v.analysisGoal,
+    thumbnail_path: thumbnailPath,
+    // Title provenance columns only exist once migration 0004 is applied, which
+    // happens together with turning the flag on. Gating the write keeps flag-off
+    // uploads byte-identical to before and independent of that migration.
+    // Protective default: only a title the client reports as filename-sourced is
+    // eligible for AI auto-rename; anything else stays as the user left it.
+    ...(LIBRARY_EDITING
+      ? {
+          original_filename: v.originalFilename ?? null,
+          title_source: v.titleSource ?? "user",
+        }
+      : {}),
   });
 
   if (error) {
-    return { error: `Could not save your roll: ${error.message}` };
+    return { error: "saveFailed" };
   }
 
   return { error: null, videoId: v.videoId };

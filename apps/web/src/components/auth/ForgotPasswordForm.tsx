@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useTranslations } from "next-intl";
 import { FrameMark } from "@/components/brand/FrameMark";
 import {
   requestPasswordReset,
@@ -11,7 +12,9 @@ import {
 const inputClass =
   "frame-focus-ring rounded-[var(--round-input)] border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition-colors focus:border-line-strong";
 
-export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
+export function ForgotPasswordForm({ expired }: { expired?: boolean }) {
+  const t = useTranslations("auth");
+  const tErr = useTranslations("authError");
   const [state, formAction, pending] = useActionState<
     ResetRequestState,
     FormData
@@ -24,37 +27,35 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
     >
       <Link
         href="/"
-        aria-label="Frame home"
+        aria-label={t("homeAria")}
         className="frame-focus-ring mb-8 w-fit rounded-[var(--round-control)]"
       >
         <FrameMark className="h-9 w-auto" />
       </Link>
       <h1 className="mb-2 text-2xl font-semibold tracking-tight text-ink">
-        Reset your password
+        {t("forgotTitle")}
       </h1>
 
       {state.sent ? (
         <div className="mt-2">
           <p className="text-sm leading-relaxed text-secondary">
-            If an account exists for that email, we&apos;ve sent a link to reset
-            your password. Check your inbox — and your spam folder.
+            {t("forgotSent")}
           </p>
           <Link
             href="/login"
             className="mt-6 inline-block text-sm font-medium underline-offset-4 hover:underline"
             style={{ color: "var(--frame-link)" }}
           >
-            Back to log in
+            {t("backToLogin")}
           </Link>
         </div>
       ) : (
         <>
           <p className="mb-6 text-sm leading-relaxed text-secondary">
-            Enter your email and we&apos;ll send you a link to set a new
-            password.
+            {t("forgotIntro")}
           </p>
 
-          {notice && (
+          {expired && (
             <p
               className="mb-4 rounded-[var(--round-control)] border px-3 py-2 text-sm"
               style={{
@@ -65,13 +66,13 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
                 color: "var(--warning)",
               }}
             >
-              {notice}
+              {t("forgotNoticeExpired")}
             </p>
           )}
 
           <form action={formAction} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-secondary">Email</span>
+              <span className="font-medium text-secondary">{t("email")}</span>
               <input
                 name="email"
                 type="email"
@@ -87,7 +88,7 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
                 style={{ color: "var(--danger)" }}
                 role="alert"
               >
-                {state.error}
+                {tErr(state.error)}
               </p>
             )}
 
@@ -100,18 +101,18 @@ export function ForgotPasswordForm({ notice }: { notice?: string | null }) {
                 color: "var(--frame-on-accent)",
               }}
             >
-              {pending ? "Sending…" : "Send reset link"}
+              {pending ? t("sending") : t("sendResetLink")}
             </button>
           </form>
 
           <p className="mt-6 text-sm text-secondary">
-            Remembered it?{" "}
+            {t("rememberedIt")}{" "}
             <Link
               href="/login"
               className="font-medium underline-offset-4 hover:underline"
               style={{ color: "var(--frame-link)" }}
             >
-              Log in
+              {t("loginSubmit")}
             </Link>
           </p>
         </>

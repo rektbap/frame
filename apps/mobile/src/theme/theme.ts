@@ -1,7 +1,7 @@
 // Native theme derived entirely from the shared brand-kit v2 tokens in
 // @frame/core. Nothing here hardcodes a color, radius, or size — they all come
 // from the same source the web app mirrors (docs/brand-kit/frame-tokens.json),
-// so web and mobile stay in sync. Frame is a dark-only app.
+// so web and mobile stay in sync. MatReplay is a dark-only app.
 import {
   belts,
   brand,

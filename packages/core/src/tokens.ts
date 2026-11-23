@@ -1,4 +1,4 @@
-// Frame design tokens — brand kit v2 (dark-first). Raw values for cross-platform use.
+// MatReplay design tokens — brand kit v2 (dark-first). Raw values for cross-platform use.
 //
 // Canonical source: docs/brand-kit/frame-tokens.json (mirrored by the CSS
 // variables in apps/web/src/app/globals.css). The web renders from those CSS

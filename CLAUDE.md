@@ -10,11 +10,22 @@ The product is specifically for BJJ. It is not a generic sports analysis app.
 
 ## Working product name
 
-Frame
+MatReplay
+
+> Renamed from **Frame** on 2026-11-19 — a brand-only change (name, wordmark,
+> visible copy). The knot logo, color system, BJJ photography, layouts, product
+> flows, Supabase and Gemini functionality are unchanged. Legacy `Frame` names
+> are intentionally left as-is: the `Frame.ai/` project folder, the archived
+> brand-kit files under `docs/brand-kit/` (`frame-tokens.*`), the `FrameMark`
+> logo component, the `frame` repo/Expo slug, and the `com.frame.mobile`
+> bundle identifiers. Name availability (trademark/domain/store) is subject to
+> clearance.
 
 ## Tagline
 
-AI roll review for BJJ.
+Review your rolls. Improve your game.
+
+Product descriptor: AI video analysis for Brazilian jiu-jitsu.
 
 Alternative tagline:
 

@@ -21,6 +21,15 @@ export const createVideoSchema = z.object({
   giType: z.enum(GI_VALUES).nullable().optional(),
   startingPosition: z.string().trim().min(1).max(100).nullable().optional(),
   analysisGoal: z.enum(GOAL_VALUES),
+  // Whether the browser captured + uploaded a thumbnail frame for this roll.
+  // The server derives the storage path itself; the client only reports success.
+  hasThumbnail: z.boolean().optional(),
+  // Title provenance for the editable-title feature. The original selected file
+  // name (kept for reference, never changed on rename), and whether the title
+  // was prefilled from that filename or authored/edited by the user. The client
+  // may only claim 'filename' or 'user'; 'ai' and 'legacy' are server-only.
+  originalFilename: z.string().trim().max(255).nullable().optional(),
+  titleSource: z.enum(["filename", "user"]).optional(),
 });
 
 export type CreateVideoInput = z.infer<typeof createVideoSchema>;

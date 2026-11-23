@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+// Point the plugin at our cookie-based request config (no locale route prefixes).
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   // Transpile the shared TypeScript source in @frame/core (published as source,
@@ -6,4 +10,4 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@frame/core"],
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

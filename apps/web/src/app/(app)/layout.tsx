@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { AppNav } from "@/components/nav/AppNav";
+import { LanguageMenuSlot } from "@/components/i18n/LanguageSlots";
 
 // Shared chrome for every signed-in page. Sets `data-belt` from the user's
 // profile so the belt-rank accent flows to the whole authed shell.
@@ -27,7 +28,7 @@ export default async function AppLayout({
     // Always render data-belt (empty = default accent) so the Settings screen
     // can update the accent live in one click without a reload.
     <div data-belt={belt ?? ""} className="flex min-h-full flex-1 flex-col">
-      <AppNav />
+      <AppNav localeSlot={<LanguageMenuSlot />} />
       <main className="flex-1">{children}</main>
     </div>
   );

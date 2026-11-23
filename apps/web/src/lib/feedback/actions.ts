@@ -12,7 +12,7 @@ export async function submitFeedback(
 ): Promise<FeedbackResult> {
   const parsed = feedbackSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid feedback." };
+    return { error: "error" };
   }
 
   const supabase = await createClient();
@@ -20,7 +20,7 @@ export async function submitFeedback(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return { error: "Sign in to leave feedback." };
+    return { error: "error" };
   }
 
   const { error } = await supabase.from("insight_feedback").upsert(
@@ -33,7 +33,7 @@ export async function submitFeedback(
     { onConflict: "insight_id,user_id" },
   );
   if (error) {
-    return { error: error.message };
+    return { error: "error" };
   }
 
   return { error: null };
