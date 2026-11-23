@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logError } from "@/lib/log";
 import { analyzeVideo, describeError, withRetry } from "@/lib/gemini/analyze";
 import { validateReport } from "@/lib/gemini/report";
 import { extractTags } from "@/lib/gemini/tags";
@@ -106,6 +107,12 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
 
     const validation = await validateReport(rawResponse, usedModel);
     if (!validation.ok) {
+      logError("analysis", "report validation failed", {
+        jobId,
+        videoId,
+        model: usedModel,
+        issues: validation.validationErrors.length,
+      });
       await admin
         .from("analysis_jobs")
         .update({
@@ -245,6 +252,7 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
     }
   } catch (err) {
     const message = describeError(err) || "Analysis failed.";
+    logError("analysis", "analysis run failed", { jobId, videoId, error: message });
     await admin
       .from("analysis_jobs")
       .update({

@@ -121,8 +121,13 @@ export function RollIdentityPanel({
 
   async function reanalyze() {
     setBusy(true);
+    setError(null);
     try {
-      await startAnalysis(videoId);
+      const res = await startAnalysis(videoId);
+      if ("error" in res) {
+        setError(res.error === "rateLimited" ? t("rateLimited") : t("saveError"));
+        return;
+      }
       setReanalyzing(true);
       router.refresh();
     } finally {
@@ -219,6 +224,11 @@ export function RollIdentityPanel({
               </button>
             )}
           </div>
+          {error && (
+            <p className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
+              {error}
+            </p>
+          )}
         </div>
       )}
 

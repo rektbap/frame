@@ -6,6 +6,8 @@ import { generateTagsForVideo } from "@/lib/gemini/tags";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 import { TAG_TAXONOMY_VERSION } from "@frame/core/taxonomy/tags";
 import { TAGS_ENABLED } from "@/lib/flags";
+import { checkAnalysisRateLimit } from "@/lib/jobs/rateLimit";
+import { logError } from "@/lib/log";
 
 // User-triggered backfill: generate library tags for one existing completed roll
 // without regenerating its coaching report. Synchronous (the client shows a
@@ -75,6 +77,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ alreadyTagged: true });
   }
 
+  // Cost guard: tags are a Gemini call too, so share the per-user analysis budget.
+  const rl = await checkAnalysisRateLimit(supabase, user.id);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "rate_limited", reason: rl.reason },
+      { status: 429, headers: { "retry-after": String(rl.retryAfterSeconds) } },
+    );
+  }
+
   const admin = createAdminClient();
   try {
     const { data: blob, error: dlErr } = await admin.storage
@@ -111,7 +122,11 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ count: tags.length });
-  } catch {
+  } catch (err) {
+    logError("tags", "tag generation failed", {
+      videoId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       { error: "Tag generation failed. Please try again." },
       { status: 500 },

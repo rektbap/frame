@@ -5,6 +5,8 @@ import { runAnalysis } from "@/lib/jobs/runAnalysis";
 import { failIfStale } from "@/lib/jobs/stale";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 import { ATHLETE_ID_ENABLED } from "@/lib/flags";
+import { checkAnalysisRateLimit } from "@/lib/jobs/rateLimit";
+import { logError, logWarn } from "@/lib/log";
 
 const bodySchema = z.object({ videoId: z.uuid() });
 
@@ -44,6 +46,10 @@ export async function POST(request: Request) {
     .eq("id", videoId)
     .maybeSingle();
   if (videoErr) {
+    logError("analyze", "video lookup failed", {
+      videoId,
+      error: videoErr.message,
+    });
     return NextResponse.json({ error: videoErr.message }, { status: 500 });
   }
   if (!video) {
@@ -62,6 +68,16 @@ export async function POST(request: Request) {
   const active = activeRows?.[0];
   if (active && !(await failIfStale(supabase, active))) {
     return NextResponse.json({ jobId: active.id, status: "processing" });
+  }
+
+  // Cost/abuse guard: per-user daily cap + short cooldown. Reusing an in-flight
+  // job above is exempt — it starts no new Gemini call.
+  const rl = await checkAnalysisRateLimit(supabase, user.id);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "rate_limited", reason: rl.reason },
+      { status: 429, headers: { "retry-after": String(rl.retryAfterSeconds) } },
+    );
   }
 
   // Snapshot the athlete-identity selection onto the job (flag-gated). This frozen
@@ -84,20 +100,46 @@ export async function POST(request: Request) {
   }
 
   const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
-  const { data: job, error: jobErr } = await supabase
+  const baseJob = {
+    video_id: videoId,
+    user_id: user.id,
+    status: "processing",
+    prompt_version: PROMPT_VERSION,
+    model_name: model,
+  };
+  let { data: job, error: jobErr } = await supabase
     .from("analysis_jobs")
     .insert({
-      video_id: videoId,
-      user_id: user.id,
-      status: "processing",
-      prompt_version: PROMPT_VERSION,
-      model_name: model,
-      identity_version: identityVersion,
-      identity_snapshot: identitySnapshot,
+      ...baseJob,
+      ...(ATHLETE_ID_ENABLED
+        ? {
+            identity_version: identityVersion,
+            identity_snapshot: identitySnapshot,
+          }
+        : {}),
     })
     .select("id")
     .single();
+
+  // If the 0006 identity columns aren't visible yet (stale schema cache right
+  // after a migration), retry without them so analysis still starts — the job
+  // just won't carry an identity snapshot. The failed insert created no row.
+  if (jobErr && ATHLETE_ID_ENABLED) {
+    logWarn("analyze", "job insert with identity columns failed; retrying base", {
+      videoId,
+      error: jobErr.message,
+    });
+    ({ data: job, error: jobErr } = await supabase
+      .from("analysis_jobs")
+      .insert(baseJob)
+      .select("id")
+      .single());
+  }
   if (jobErr || !job) {
+    logError("analyze", "could not create analysis job", {
+      videoId,
+      error: jobErr?.message,
+    });
     return NextResponse.json(
       { error: jobErr?.message ?? "Could not start analysis." },
       { status: 500 },

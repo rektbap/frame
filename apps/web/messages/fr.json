@@ -145,7 +145,8 @@
     "cardAria": "Ouvrir le round : {title} — {status}",
     "errStartAnalysis": "Impossible de lancer l’analyse. Veuillez réessayer.",
     "errGenerateTags": "Impossible de générer les tags. Veuillez réessayer.",
-    "errNetwork": "Erreur réseau. Veuillez réessayer."
+    "errNetwork": "Erreur réseau. Veuillez réessayer.",
+    "errRateLimited": "Vous avez atteint la limite d’analyses pour aujourd’hui. Réessayez plus tard."
   },
   "deleteRoll": {
     "trigger": "Supprimer ce round",
@@ -401,6 +402,7 @@
     "perspectiveNeutral": "Observation neutre",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "saveError": "Impossible d’enregistrer votre sélection. Réessayez."
+    "saveError": "Impossible d’enregistrer votre sélection. Réessayez.",
+    "rateLimited": "Vous avez atteint la limite d’analyses pour aujourd’hui. Réessayez plus tard."
   }
 }

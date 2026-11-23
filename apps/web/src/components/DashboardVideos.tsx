@@ -281,9 +281,11 @@ export function DashboardVideos({
             ...x,
             busy: false,
             errorMessage:
-              res.error === "network"
-                ? t("errNetwork")
-                : t("errStartAnalysis"),
+              res.error === "rateLimited"
+                ? t("errRateLimited")
+                : res.error === "network"
+                  ? t("errNetwork")
+                  : t("errStartAnalysis"),
           };
         }
         return {
@@ -305,7 +307,12 @@ export function DashboardVideos({
         ...p,
         [id]: {
           busy: false,
-          error: res.error === "network" ? t("errNetwork") : t("errGenerateTags"),
+          error:
+            res.error === "rateLimited"
+              ? t("errRateLimited")
+              : res.error === "network"
+                ? t("errNetwork")
+                : t("errGenerateTags"),
         },
       }));
       return;

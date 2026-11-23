@@ -145,7 +145,8 @@
     "cardAria": "Open roll: {title} — {status}",
     "errStartAnalysis": "Couldn’t start the analysis. Please try again.",
     "errGenerateTags": "Couldn’t generate tags. Please try again.",
-    "errNetwork": "Network error. Please try again."
+    "errNetwork": "Network error. Please try again.",
+    "errRateLimited": "You’ve reached today’s analysis limit. Please try again later."
   },
   "deleteRoll": {
     "trigger": "Delete roll",
@@ -401,6 +402,7 @@
     "perspectiveNeutral": "Neutral observation",
     "save": "Save",
     "cancel": "Cancel",
-    "saveError": "Couldn’t save your selection. Try again."
+    "saveError": "Couldn’t save your selection. Try again.",
+    "rateLimited": "You’ve reached today’s analysis limit. Please try again later."
   }
 }

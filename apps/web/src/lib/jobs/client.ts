@@ -17,7 +17,7 @@ export async function startAnalysis(videoId: string): Promise<StartResult> {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: "start" };
+      return { error: res.status === 429 ? "rateLimited" : "start" };
     }
     return { jobId: data.jobId, status: data.status };
   } catch {
@@ -60,7 +60,7 @@ export async function generateTags(
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { error: "tags" };
+      return { error: res.status === 429 ? "rateLimited" : "tags" };
     }
     return data;
   } catch {
