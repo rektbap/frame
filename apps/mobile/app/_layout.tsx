@@ -31,7 +31,10 @@ function RootNavigator() {
   useEffect(() => {
     if (loading) return;
     const inAuthGroup = segments[0] === "(auth)";
-    if (!session && !inAuthGroup) {
+    // Dev-only: let the rolls-list fixture preview render without a session so the
+    // card UI is reviewable without live credentials. Inert in production builds.
+    const inDevPreview = __DEV__ && segments[0] === "dev-preview";
+    if (!session && !inAuthGroup && !inDevPreview) {
       router.replace("/login");
     } else if (session && inAuthGroup) {
       router.replace("/");
