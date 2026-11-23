@@ -359,6 +359,7 @@
   },
   "meta": {
     "title": "MatReplay — repérez les moments qui comptent",
-    "description": "Importez vos rounds de JJB et obtenez une analyse horodatée : les moments clés qui ont changé le round, la cause technique probable et une priorité d’entraînement claire."
+    "description": "Importez vos rounds de JJB et obtenez une analyse horodatée : les moments clés qui ont changé le round, la cause technique probable et une priorité d’entraînement claire.",
+    "ogAlt": "MatReplay — analyse vidéo de jiu-jitsu brésilien"
   }
 }

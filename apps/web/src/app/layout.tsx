@@ -12,9 +12,41 @@ const inter = Inter({
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
+  const locale = await getLocale();
+  const title = t("title");
+  const description = t("description");
+
+  // Canonical 1200×630 social card (opaque dark navy, centred knot + wordmark).
+  // A relative URL resolves against metadataBase to an absolute HTTPS URL, which
+  // WhatsApp/Facebook/X require. Title + description follow the resolved locale;
+  // the image is the same across locales.
+  const ogImage = {
+    url: "/social/matreplay-og-v1.png",
+    width: 1200,
+    height: 630,
+    alt: t("ogAlt"),
+    type: "image/png",
+  };
+
   return {
-    title: t("title"),
-    description: t("description"),
+    metadataBase: new URL("https://matreplay.xyz"),
+    title,
+    description,
+    openGraph: {
+      type: "website",
+      siteName: "MatReplay",
+      title,
+      description,
+      url: "/",
+      locale: locale === "fr" ? "fr_FR" : "en_US",
+      images: [ogImage],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImage],
+    },
   };
 }
 

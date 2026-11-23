@@ -359,6 +359,7 @@
   },
   "meta": {
     "title": "MatReplay — see the moments that matter",
-    "description": "Upload your BJJ rolls and get a timestamped review: the key moments that changed the round, the likely technical cause, and one clear training focus."
+    "description": "Upload your BJJ rolls and get a timestamped review: the key moments that changed the round, the likely technical cause, and one clear training focus.",
+    "ogAlt": "MatReplay — AI video analysis for Brazilian jiu-jitsu"
   }
 }
