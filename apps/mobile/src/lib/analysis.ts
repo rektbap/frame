@@ -1,52 +1,86 @@
-// Starting analysis — the one cross-boundary seam in the upload flow.
+// Start analysis for a roll via the deployed web API.
 //
-// Analysis runs server-side via the deployed Next.js API (`POST /api/analyze`,
-// which drives Gemini + the job runner). That route authenticates the request
-// with the Supabase SSR session COOKIES (@supabase/ssr `createServerClient`
-// reading next/headers cookies). The native app signs in with a bearer token and
-// has no such cookies, so it CANNOT authenticate to that route as it stands —
-// without a web-side change, every call would 401.
+// `POST /api/analyze` now authenticates with EITHER the web SSR session cookie OR
+// an `Authorization: Bearer <supabase access token>` header (validated with
+// supabase.auth.getUser(token), scoped to the user's RLS with the anon key). The
+// native app has no cookies, so it sends the bearer token from the current
+// Supabase session. The route creates the analysis job and kicks off the Gemini
+// run, returning { jobId, status } immediately; the rolls list then polls status.
 //
-// Per the Phase 5 plan this is a decision for the user + the web line, not
-// something to work around from mobile: we do NOT modify apps/web, we do NOT
-// forge SSR cookies, and we do NOT insert a job row directly (that would not
-// trigger Gemini — it would just leave a fake "processing" job). Instead the
-// trigger is a clear, honest seam that reports it isn't wired yet, exactly like
-// the Phase 4 retry stub. The uploaded roll still lands in the library as
-// "Uploaded"; the user starts analysis from the web for now.
-//
-// TODO(phase5 → web line): once `/api/analyze` (and `/api/jobs/[id]`) accept an
-// `Authorization: Bearer <supabase access token>` (validate it with
-// `supabase.auth.getUser(token)` or a token-scoped client), replace the body
-// below with:
-//
-//   const res = await fetch(`${env.apiUrl}/api/analyze`, {
-//     method: "POST",
-//     headers: {
-//       "content-type": "application/json",
-//       authorization: `Bearer ${accessToken}`,
-//     },
-//     body: JSON.stringify({ videoId }),
-//   });
-//
-// ...then surface processing state + polling here and reuse it for the rolls-list
-// retry action (src/rolls/actions.ts).
+// Base URL comes from EXPO_PUBLIC_API_URL (env.apiUrl) — the same value the rest
+// of the app already uses; we do not introduce a second API-URL env.
+import { env } from "@/env";
 
 export type StartAnalysisResult =
-  | { ok: true; jobId: string }
-  | { ok: false; reason: "not-wired"; message: string };
+  | { ok: true; jobId: string; status: string }
+  | {
+      ok: false;
+      reason: "not-configured" | "unauthorized" | "failed";
+      message: string;
+    };
 
-// `accessToken` is accepted now so the call site already passes everything the
-// wired version will need — only this function body changes when the web route
-// learns to accept a bearer token.
 export async function startAnalysis(
-  _videoId: string,
-  _accessToken: string,
+  videoId: string,
+  accessToken: string,
 ): Promise<StartAnalysisResult> {
-  return {
-    ok: false,
-    reason: "not-wired",
-    message:
-      "Starting analysis from the app isn't available yet — open the roll on the web to run it.",
-  };
+  if (!env.apiUrl) {
+    return {
+      ok: false,
+      reason: "not-configured",
+      message:
+        "Set EXPO_PUBLIC_API_URL (the deployed web API) in apps/mobile/.env.local to start analysis from the app.",
+    };
+  }
+
+  const endpoint = `${env.apiUrl.replace(/\/$/, "")}/api/analyze`;
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ videoId }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      jobId?: string;
+      status?: string;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      if (res.status === 401) {
+        return {
+          ok: false,
+          reason: "unauthorized",
+          message: "Your session expired. Sign in again to start analysis.",
+        };
+      }
+      return {
+        ok: false,
+        reason: "failed",
+        message:
+          data.error ?? `Couldn't start analysis (HTTP ${res.status}). Try again.`,
+      };
+    }
+
+    if (!data.jobId) {
+      return {
+        ok: false,
+        reason: "failed",
+        message: "Analysis didn't start. Try again from your rolls.",
+      };
+    }
+
+    return { ok: true, jobId: data.jobId, status: data.status ?? "processing" };
+  } catch {
+    return {
+      ok: false,
+      reason: "failed",
+      message:
+        "Network error starting analysis. Check your connection and try again from your rolls.",
+    };
+  }
 }
