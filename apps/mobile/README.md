@@ -62,24 +62,21 @@ Then open the project in Expo Go (press `i` for iOS simulator, `a` for Android).
 5. A `videos` row is created (RLS-scoped; the user id is derived from the session,
    never client-supplied).
 
-### Analysis trigger — blocked on a web-side change
+### Analysis trigger
 
-After the row is created the app tries to start analysis, but **this is not wired
-yet**. The web `POST /api/analyze` route authenticates with the Supabase **SSR
-session cookies** (`@supabase/ssr`), which the native app (bearer-token auth) does
-not have. The app does **not** work around this — it does not forge cookies or
-insert a job row directly (that wouldn't trigger Gemini). The uploaded roll lands
-in the library as **Uploaded**, and the trigger reports honestly that analysis
-can't be started from the app yet (`src/lib/analysis.ts`, `TODO(phase5)`).
+After the row is created the app starts analysis via the deployed web API. The
+`POST /api/analyze` route accepts the Supabase **bearer token** the app sends
+(`Authorization: Bearer <access token>`, validated with `supabase.auth.getUser`,
+scoped to the user's RLS) — no cookies needed. `src/lib/analysis.ts` POSTs
+`{ videoId }` to `${EXPO_PUBLIC_API_URL}/api/analyze`; the deployed API creates the
+job and runs Gemini, and the rolls list polls it to completion. The same call
+backs the rolls-list **Retry analysis** action (`src/rolls/actions.ts`).
 
-**To wire it (a web-line decision):** make `/api/analyze` (and `/api/jobs/[id]`)
-accept an `Authorization: Bearer <supabase access token>` header and validate it
-(e.g. `supabase.auth.getUser(token)` or a token-scoped client). Then fill in the
-`fetch` in `src/lib/analysis.ts` and reuse it for the rolls-list retry action.
+If `EXPO_PUBLIC_API_URL` is unset, upload still works but the roll stays
+**Uploaded** and the app says analysis must be run from the web.
 
 ## Known limitations (MVP)
 
-- Analysis can't be started from the app yet (see above) — start it from the web.
 - No client-side video compression yet, so clips over the size cap are rejected.
 - No native video playback / report screen yet (Phase 6) or settings (Phase 7).
 - Analysis quality depends on camera angle and visibility; the model can be wrong;

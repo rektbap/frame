@@ -95,14 +95,13 @@ Workspace tooling: npm workspaces (already set up in Phase 1).
    - Size cap via `EXPO_PUBLIC_MAX_UPLOAD_MB` (default 50). Mobile does **not**
      compress large clips yet (web does, in-browser) — over-cap clips are rejected
      with guidance. **Follow-up: native client-side compression.**
-   - **Analysis trigger is BLOCKED on a web-side change** (not a mobile bug): the
-     web `POST /api/analyze` authenticates via SSR session cookies, which the
-     native (bearer-token) client doesn't have. Phase 5 does everything up to the
-     trigger and leaves it as an honest, clearly-marked seam (`src/lib/analysis.ts`,
-     `TODO(phase5)`) — the roll lands as "Uploaded" and the user starts analysis
-     from the web. **Decision for the user + web line: make `/api/analyze` (and
-     `/api/jobs/[id]`) accept `Authorization: Bearer <access token>`**, then wire
-     the trigger and reuse it for the rolls-list retry stub.
+   - **Analysis trigger — wired** (follow-up PR, off the merged Phase 5 + the
+     web bearer-auth change). The web `POST /api/analyze` + `GET /api/jobs/[id]`
+     now accept `Authorization: Bearer <supabase access token>` (validated via
+     `supabase.auth.getUser`, RLS-scoped). `src/lib/analysis.ts` POSTs `{ videoId }`
+     with the session token to `${EXPO_PUBLIC_API_URL}/api/analyze`; the same call
+     backs the rolls-list **Retry analysis** action (`src/rolls/actions.ts`). On
+     upload success the roll enters analysis and shows "Processing" in the list.
 6. **Report.** Native video player + tap-to-seek moment timeline + insight cards
    + feedback. Insight/confidence styling follows the v2 tokens.
 7. **Settings.** Belt level (one-click, with the accent updating live to match —
