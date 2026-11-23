@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { authenticateRequest } from "@/lib/auth/apiAuth";
 import { runAnalysis } from "@/lib/jobs/runAnalysis";
 import { failIfStale } from "@/lib/jobs/stale";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
@@ -14,13 +14,12 @@ export const maxDuration = 60;
 // POST /api/analyze — create an analysis job for a video and kick off the
 // background run. Returns the job id immediately; the client polls for status.
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  // Cookie session (web) or Bearer token (native app). RLS applies either way.
+  const auth = await authenticateRequest(request);
+  if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const { supabase, user } = auth;
 
   let json: unknown;
   try {

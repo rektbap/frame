@@ -1,22 +1,21 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { authenticateRequest } from "@/lib/auth/apiAuth";
 import { failIfStale, STALE_JOB_MESSAGE } from "@/lib/jobs/stale";
 
 // GET /api/jobs/[id] — poll a job's status. RLS ensures a user only ever reads
 // their own jobs; anything else comes back as not found.
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  // Cookie session (web) or Bearer token (native app). RLS applies either way.
+  const auth = await authenticateRequest(request);
+  if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const { supabase } = auth;
 
   const { data: job, error } = await supabase
     .from("analysis_jobs")
