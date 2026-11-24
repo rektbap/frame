@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { setLocalePreference } from "@/lib/i18n/actions";
@@ -144,6 +144,24 @@ export function LanguageMenu({
     };
   }, [open]);
 
+  // Keep the menu within the viewport: on narrow screens the trigger can sit far
+  // from the right edge (e.g. the landing header), where a right-aligned menu
+  // would otherwise spill off the left. A callback ref measures on open (before
+  // paint, so no flash) and nudges the menu back on-screen with a transform.
+  const positionMenu = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    el.style.transform = "";
+    const rect = el.getBoundingClientRect();
+    const gutter = 8;
+    if (rect.left < gutter) {
+      el.style.transform = `translateX(${Math.ceil(gutter - rect.left)}px)`;
+    } else if (rect.right > window.innerWidth - gutter) {
+      el.style.transform = `translateX(${-Math.ceil(
+        rect.right - (window.innerWidth - gutter),
+      )}px)`;
+    }
+  }, []);
+
   const activeName = resolved === "fr" ? t("french") : t("english");
 
   function choose(pref: LocalePreference) {
@@ -173,6 +191,7 @@ export function LanguageMenu({
 
       {open && (
         <div
+          ref={positionMenu}
           role="menu"
           aria-label={t("label")}
           className="absolute right-0 z-50 mt-2 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[var(--round-surface)] border border-line bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
