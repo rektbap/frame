@@ -6,6 +6,7 @@ import { failIfStale } from "@/lib/jobs/stale";
 import { PROMPT_VERSION } from "@/lib/gemini/prompt";
 import { ATHLETE_ID_ENABLED } from "@/lib/flags";
 import { checkAnalysisRateLimit } from "@/lib/jobs/rateLimit";
+import { isMissingColumnError } from "@/lib/db";
 import { logError, logWarn } from "@/lib/log";
 
 const bodySchema = z.object({ videoId: z.uuid() });
@@ -124,8 +125,8 @@ export async function POST(request: Request) {
   // If the 0006 identity columns aren't visible yet (stale schema cache right
   // after a migration), retry without them so analysis still starts — the job
   // just won't carry an identity snapshot. The failed insert created no row.
-  if (jobErr && ATHLETE_ID_ENABLED) {
-    logWarn("analyze", "job insert with identity columns failed; retrying base", {
+  if (jobErr && ATHLETE_ID_ENABLED && isMissingColumnError(jobErr)) {
+    logWarn("analyze", "identity columns not visible; retrying job insert without them", {
       videoId,
       error: jobErr.message,
     });

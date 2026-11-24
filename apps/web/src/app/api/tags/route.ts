@@ -77,7 +77,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ alreadyTagged: true });
   }
 
-  // Cost guard: tags are a Gemini call too, so share the per-user analysis budget.
+  // Cost guard: reuse the analysis cooldown + daily cap. Tag passes don't create
+  // analysis_jobs, so they advance toward the daily cap only via existing
+  // analyses — the cooldown still throttles rapid tagging, and tag writes are
+  // idempotent per roll, so total tag spend is bounded by the user's roll count.
   const rl = await checkAnalysisRateLimit(supabase, user.id);
   if (!rl.ok) {
     return NextResponse.json(

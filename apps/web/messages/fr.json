@@ -403,6 +403,7 @@
     "save": "Enregistrer",
     "cancel": "Annuler",
     "saveError": "Impossible d’enregistrer votre sélection. Réessayez.",
-    "rateLimited": "Vous avez atteint la limite d’analyses pour aujourd’hui. Réessayez plus tard."
+    "rateLimited": "Vous avez atteint la limite d’analyses pour aujourd’hui. Réessayez plus tard.",
+    "insightWithheld": "Conseils personnels masqués — nous n’avons pas pu confirmer que c’est vous à ce moment."
   }
 }

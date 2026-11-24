@@ -403,6 +403,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "saveError": "Couldn’t save your selection. Try again.",
-    "rateLimited": "You’ve reached today’s analysis limit. Please try again later."
+    "rateLimited": "You’ve reached today’s analysis limit. Please try again later.",
+    "insightWithheld": "Personal feedback withheld — we couldn’t confirm this is you at this moment."
   }
 }

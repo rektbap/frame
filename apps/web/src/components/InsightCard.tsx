@@ -92,6 +92,13 @@ export function InsightCard({
 }) {
   const t = useTranslations("report");
   const tId = useTranslations("athleteId");
+  // A user-perspective moment the model couldn't reliably attribute: keep the
+  // neutral event description, but withhold the personal diagnosis/correction/
+  // drill so the "neutral" badge isn't contradicted by second-person coaching.
+  const withheld =
+    insight.perspective === "user" &&
+    insight.attribution_status != null &&
+    insight.attribution_status !== "supported";
   return (
     <article className="rounded-[var(--round-surface)] border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -121,9 +128,20 @@ export function InsightCard({
 
       <dl className="mt-4 grid gap-3">
         <Field label={t("whatHappened")}>{insight.what_happened}</Field>
-        <Field label={t("likelyCause")}>{insight.likely_cause}</Field>
-        <Field label={t("correction")}>{insight.correction}</Field>
-        <Field label={t("drill")}>{insight.drill}</Field>
+        {withheld ? (
+          <p
+            className="rounded-[var(--round-control)] border px-3 py-2 text-xs leading-relaxed text-muted"
+            style={{ borderColor: "var(--line)" }}
+          >
+            {tId("insightWithheld")}
+          </p>
+        ) : (
+          <>
+            <Field label={t("likelyCause")}>{insight.likely_cause}</Field>
+            <Field label={t("correction")}>{insight.correction}</Field>
+            <Field label={t("drill")}>{insight.drill}</Field>
+          </>
+        )}
         {insight.visibility_notes && (
           <Field label={t("visibility")} muted>
             {insight.visibility_notes}

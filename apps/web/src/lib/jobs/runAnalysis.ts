@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { logError } from "@/lib/log";
+import { logError, logWarn } from "@/lib/log";
+import { isMissingColumnError } from "@/lib/db";
 import { analyzeVideo, describeError, withRetry } from "@/lib/gemini/analyze";
 import { validateReport } from "@/lib/gemini/report";
 import { extractTags } from "@/lib/gemini/tags";
@@ -133,30 +134,53 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
       ? enforceAttribution(validation.report, identityMode)
       : validation.report;
 
-    const { data: reportRow, error: reportErr } = await admin
+    // The 0006 attribution columns are additive + flag-gated: with the flag off
+    // they are never written (so the app runs without migration 0006), and with
+    // the flag on a stale schema cache can't block the core report — we retry the
+    // insert without them. Mirrors the analyze-route job insert.
+    const baseReport = {
+      video_id: videoId,
+      job_id: jobId,
+      user_id: video.user_id,
+      summary: report.summary,
+      athlete_profile_assumption: report.athlete_profile_assumption ?? null,
+      overall_pattern: report.overall_pattern,
+      priority_focus: report.priority_focus,
+      next_training_focus: report.next_training_focus,
+      caveats: report.caveats ?? [],
+    };
+    let { data: reportRow, error: reportErr } = await admin
       .from("analysis_reports")
       .insert({
-        video_id: videoId,
-        job_id: jobId,
-        user_id: video.user_id,
-        summary: report.summary,
-        athlete_profile_assumption: report.athlete_profile_assumption ?? null,
-        overall_pattern: report.overall_pattern,
-        priority_focus: report.priority_focus,
-        next_training_focus: report.next_training_focus,
-        caveats: report.caveats ?? [],
-        identity_version: identityVersion,
-        subject_attribution: report.subject_attribution ?? null,
+        ...baseReport,
+        ...(ATHLETE_ID_ENABLED
+          ? {
+              identity_version: identityVersion,
+              subject_attribution: report.subject_attribution ?? null,
+            }
+          : {}),
       })
       .select("id")
       .single();
+    if (reportErr && ATHLETE_ID_ENABLED && isMissingColumnError(reportErr)) {
+      logWarn("analysis", "attribution columns not visible; retrying report insert without them", {
+        jobId,
+        error: reportErr.message,
+      });
+      ({ data: reportRow, error: reportErr } = await admin
+        .from("analysis_reports")
+        .insert(baseReport)
+        .select("id")
+        .single());
+    }
     if (reportErr || !reportRow) {
       throw new Error(reportErr?.message ?? "Could not save the report.");
     }
+    const reportId = reportRow.id;
 
     if (report.insights.length > 0) {
-      const insightRows = report.insights.map((insight, index) => ({
-        report_id: reportRow.id,
+      const baseRows = report.insights.map((insight, index) => ({
+        report_id: reportId,
         user_id: video.user_id,
         ordinal: index + 1,
         timestamp: insight.timestamp,
@@ -168,20 +192,38 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         drill: insight.drill,
         confidence: insight.confidence,
         visibility_notes: insight.visibility_notes ?? null,
-        perspective: insight.perspective ?? null,
-        attribution_status: insight.attribution_status ?? null,
       }));
-      const { error: insightErr } = await admin
+      const insightRows = baseRows.map((row, index) => ({
+        ...row,
+        ...(ATHLETE_ID_ENABLED
+          ? {
+              perspective: report.insights[index].perspective ?? null,
+              attribution_status: report.insights[index].attribution_status ?? null,
+            }
+          : {}),
+      }));
+      let { error: insightErr } = await admin
         .from("report_insights")
         .insert(insightRows);
+      if (insightErr && ATHLETE_ID_ENABLED && isMissingColumnError(insightErr)) {
+        logWarn("analysis", "attribution columns not visible; retrying insight insert without them", {
+          jobId,
+          error: insightErr.message,
+        });
+        ({ error: insightErr } = await admin
+          .from("report_insights")
+          .insert(baseRows));
+      }
       if (insightErr) {
         throw new Error(insightErr.message);
       }
     }
 
     // Guard on status so a job already failed by the stale-job sweep can't be
-    // resurrected to "completed" by a late finish (mirrors the title guard below).
-    await admin
+    // resurrected by a late finish. If it matched no row, the job is no longer
+    // "processing" — drop the report we just wrote rather than leave it orphaned
+    // under a failed job (its insights cascade with it), and stop here.
+    const { data: completed } = await admin
       .from("analysis_jobs")
       .update({
         status: "completed",
@@ -189,7 +231,13 @@ export async function runAnalysis(jobId: string, videoId: string): Promise<void>
         processing_ms: Date.now() - startedAt,
       })
       .eq("id", jobId)
-      .eq("status", "processing");
+      .eq("status", "processing")
+      .select("id")
+      .maybeSingle();
+    if (!completed) {
+      await admin.from("analysis_reports").delete().eq("id", reportId);
+      return;
+    }
 
     // Full-roll library tags — additive and best-effort. Parsed from the SAME
     // response (no extra Gemini call) and written AFTER the job is completed, in
