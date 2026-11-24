@@ -42,6 +42,59 @@ function CheckIcon() {
   );
 }
 
+// Inline SVG flags (not emoji — those render as plain "FR"/"US" letters on
+// Windows). Drawn in a 20×14 box; a subtle ring keeps the white edges legible on
+// both the dark surface and the light-theme header.
+function FrFlag() {
+  return (
+    <svg viewBox="0 0 20 14" className="h-full w-full" aria-hidden="true">
+      <rect width="20" height="14" fill="#F5F5F5" />
+      <rect width="6.67" height="14" fill="#0055A4" />
+      <rect x="13.33" width="6.67" height="14" fill="#EF4135" />
+    </svg>
+  );
+}
+
+function UsFlag() {
+  const stripes = [1.077, 3.231, 5.385, 7.538, 9.692, 11.846];
+  const cols = [1.4, 3.3, 5.2, 7.1];
+  const rows = [1.6, 3.77, 5.94];
+  return (
+    <svg viewBox="0 0 20 14" className="h-full w-full" aria-hidden="true">
+      <rect width="20" height="14" fill="#B22234" />
+      <g fill="#F5F5F5">
+        {stripes.map((y) => (
+          <rect key={y} y={y} width="20" height="1.077" />
+        ))}
+      </g>
+      <rect width="8.5" height="7.538" fill="#3C3B6E" />
+      <g fill="#F5F5F5">
+        {rows.flatMap((cy) =>
+          cols.map((cx) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="0.55" />),
+        )}
+      </g>
+    </svg>
+  );
+}
+
+function FlagIcon({ locale }: { locale: Locale }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-[14px] w-[20px] shrink-0 overflow-hidden rounded-[3px] ring-1 ring-black/15"
+    >
+      {locale === "fr" ? <FrFlag /> : <UsFlag />}
+    </span>
+  );
+}
+
+// Leading icon for a preference row: a globe for "Automatic" (it follows the
+// browser), the matching flag for the explicit languages.
+function PrefIcon({ pref }: { pref: LocalePreference }) {
+  if (pref === "auto") return <GlobeIcon className="h-4 w-4 shrink-0 text-muted" />;
+  return <FlagIcon locale={pref === "fr" ? "fr" : "en"} />;
+}
+
 // Human label for a preference. `auto` shows which language it resolved to, so
 // the choice is never ambiguous ("Automatic · Français").
 function usePrefLabels(resolved: Locale) {
@@ -114,7 +167,7 @@ export function LanguageMenu({
         className="frame-focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--round-control)] px-2.5 text-sm font-medium transition-colors disabled:opacity-60 sm:px-3"
         style={{ color: "var(--secondary)" }}
       >
-        <GlobeIcon className="shrink-0" />
+        <FlagIcon locale={resolved} />
         <span className="hidden sm:inline">{activeName}</span>
       </button>
 
@@ -136,7 +189,10 @@ export function LanguageMenu({
                 className="frame-focus-ring flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[var(--round-control)] px-3 text-left text-sm transition-colors hover:bg-surface-hover"
                 style={{ color: selected ? "var(--ink)" : "var(--secondary)" }}
               >
-                <span>{label(pref)}</span>
+                <span className="flex items-center gap-2.5">
+                  <PrefIcon pref={pref} />
+                  {label(pref)}
+                </span>
                 {selected && (
                   <span style={{ color: "var(--frame-accent)" }}>
                     <CheckIcon />
@@ -203,7 +259,10 @@ export function LanguageSettings({
                 boxShadow: isSel ? "0 0 0 1px var(--frame-accent)" : undefined,
               }}
             >
-              <span>{label(pref)}</span>
+              <span className="flex items-center gap-2.5">
+                <PrefIcon pref={pref} />
+                {label(pref)}
+              </span>
               {isSel && (
                 <span style={{ color: "var(--frame-accent)" }}>
                   <CheckIcon />
