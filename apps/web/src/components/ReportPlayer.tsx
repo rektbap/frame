@@ -65,7 +65,9 @@ export function ReportPlayer({
     const capture = document.createElement("video");
     capture.crossOrigin = "anonymous";
     capture.muted = true;
-    capture.preload = "auto";
+    // "metadata" (not "auto"): seeking fetches only the needed frames via range
+    // requests, so we never re-download the whole video just for thumbnails.
+    capture.preload = "metadata";
     capture.src = videoUrl;
     const canvas = document.createElement("canvas");
     canvas.width = 160;
@@ -88,7 +90,7 @@ export function ReportPlayer({
 
     async function grab() {
       try {
-        await once(capture, "loadeddata");
+        await once(capture, "loadedmetadata");
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         const result: Record<number, string> = {};
@@ -106,7 +108,16 @@ export function ReportPlayer({
         // Ignore — fall back to frameless cells.
       }
     }
-    grab();
+    // Defer to idle so the thumbnail work never competes with the main player's
+    // initial load — the roll is interactive first, frames fill in after.
+    const start = () => {
+      if (!cancelled) grab();
+    };
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(start, { timeout: 2000 });
+    } else {
+      setTimeout(start, 300);
+    }
 
     return () => {
       cancelled = true;
