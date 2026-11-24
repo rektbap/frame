@@ -12,7 +12,7 @@ import {
   type ReportSourceInsight,
 } from "@/lib/report-localization/hash";
 
-export const TRANSLATION_PROMPT_VERSION = "fr-translate-v2";
+export const TRANSLATION_PROMPT_VERSION = "fr-translate-v3";
 const TRANSLATION_MODEL = "gemini-flash-latest";
 const TRANSLATION_TIMEOUT_MS = 20_000;
 
@@ -34,13 +34,15 @@ export type TranslationResult =
 // IDs stay canonical; this guides the prose only.
 const GLOSSARY = `- roll / sparring round → "round"
 - guard → "garde"; closed/open/half guard → "garde fermée / ouverte", "demi-garde"
-- guard pass → "passage de garde"; knee cut → "knee cut" (loanword kept)
+- guard pass → "passage de garde"; knee cut → "knee cut"; knee shield → "knee shield" (loanwords kept)
 - sweep → "renversement"; back take → "prise de dos"; mount → "montée"
 - side control → "contrôle latéral"; back control → "contrôle du dos"
 - submission → "soumission"; escape → "sortie de position"
-- frame → "frame"; underhook → "underhook"; crossface → "crossface"; scramble → "scramble"; no-gi → "no-gi"
-- key moment → "moment clé"; priority focus → "priorité d'entraînement"; drill → "exercice"
-- uncertainty: "likely" → "probablement", "appears/seems" → "semble"`;
+- frame / inside frames → "frame" / "frames intérieurs"; underhook → "underhook"; crossface → "crossface"; scramble → "scramble"; gi → "gi"; no-gi → "no-gi"
+- key moment → "moment clé"; priority focus → "priorité"; drill → "exercice"
+- "got flattened" → "s'est retrouvé à plat sous la pression"; "reestablish the elbow-knee connection" → "retrouvez la connexion coude-genou"
+- uncertainty: "likely" → "probablement", "appears / seems" → "semble", "may" → "pourrait"
+- "it is unclear whether…" → "les images ne permettent pas de déterminer si…"`;
 
 const insightSchema = z.object({
   position: z.string().min(1),
@@ -69,14 +71,16 @@ function stripFences(text: string): string {
 }
 
 function buildPrompt(source: ReportSource): string {
-  return `You are a translator for a Brazilian jiu-jitsu coaching app. Translate the following structured roll-review from English into French for practitioners in France (fr-FR, gym language, vouvoiement).
+  return `You are a specialist Brazilian jiu-jitsu translator writing for practitioners in France. Translate the following structured roll-review from English into natural, idiomatic French (fr-FR, mat/gym language), addressing the reader with vouvoiement. The French must read like a French coach wrote it, not like a literal translation — but it must never add, drop, or soften any technical content.
 
 Rules:
 - Return ONLY a JSON object with the SAME keys and structure as the input. No markdown, no commentary.
-- Translate the prose of every string field. Keep the "insights" array the same length and order.
-- Preserve the meaning exactly: athlete roles (top/bottom), chronology, event outcomes, and uncertainty qualifiers (likely → probablement, appears/seems → semble). Do not turn a failed action into a successful one.
+- Translate the prose of every string field into fluent French. Keep the "insights" array the same length and order.
+- Preserve the meaning exactly: positions, techniques, athlete roles (top/bottom), chronology, and event outcomes. Do not turn a failed action into a successful one, and never make an observation sound more certain than the source.
+- Keep every uncertainty qualifier: "likely" → "probablement", "appears / seems" → "semble", "may" → "pourrait". Keep the distinction between an observed fact, a supposed cause, and a suggested fix.
 - Preserve EXACTLY which grappler each statement is about: if the English addresses the uploader (second person), keep it addressed to the uploader (vouvoiement); if it is a neutral observation of the action, keep it neutral. Never introduce personal attribution that is not in the source.
 - Do not invent techniques, grips, positions or outcomes that are not in the source.
+- Never translate or alter user-authored content (titles, custom tags, outfit descriptions), identifiers, canonical tags, JSON keys, athlete references, or timecodes.
 - Use the BJJ terminology below; keep recognised loanwords as-is.
 
 ## French BJJ glossary

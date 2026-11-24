@@ -124,7 +124,7 @@ export default async function Home() {
             <FrameMark className="hidden h-10 w-auto sm:block" />
           </Link>
           <nav
-            aria-label="Primary"
+            aria-label={t("navPrimaryAria")}
             className="flex items-center gap-2 text-sm sm:gap-5"
           >
             <a
@@ -162,7 +162,7 @@ export default async function Home() {
           <div className="absolute inset-0 hidden lg:block">
             <Image
               src="/brand/hero-bjj-desktop.webp"
-              alt="Two Brazilian jiu-jitsu athletes mid-exchange in a guard pass"
+              alt={t("heroImageAlt")}
               fill
               priority
               sizes="100vw"
@@ -233,7 +233,7 @@ export default async function Home() {
           <div className="relative h-[340px] w-full sm:h-[400px] lg:hidden">
             <Image
               src="/brand/hero-bjj-mobile.webp"
-              alt="Two Brazilian jiu-jitsu athletes mid-exchange in a guard pass"
+              alt={t("heroImageAlt")}
               fill
               priority
               sizes="100vw"
@@ -294,7 +294,7 @@ export default async function Home() {
                 <div className="relative aspect-[16/9] overflow-hidden rounded-[8px] bg-surface-raised">
                   <Image
                     src="/brand/editorial-roll-preview.webp"
-                    alt="Illustrative Brazilian jiu-jitsu grappling exchange"
+                    alt={t("productImageAlt")}
                     fill
                     sizes="(max-width: 1024px) 100vw, 580px"
                     className="object-cover"
@@ -435,7 +435,7 @@ export default async function Home() {
             <div className="relative h-[300px] overflow-hidden rounded-[14px] sm:h-[360px]">
               <Image
                 src="/brand/grip-detail.webp"
-                alt="Close-up of a Brazilian jiu-jitsu grip and sleeve control"
+                alt={t("craftImageAlt")}
                 fill
                 sizes="(max-width: 1024px) 100vw, 640px"
                 className="object-cover"
